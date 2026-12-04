@@ -185,6 +185,10 @@
           title="Save Changes"
           @click="handleSaveEdit"
         />
+        <TradingWalletSection
+          v-if="authStore.user"
+          :user-id="authStore.user.id"
+        />
       </div>
     </div>
   </div>
@@ -205,6 +209,7 @@ import arrowBackIcon from "../../assets/arrow-back.svg";
 import {RouterLink} from "vue-router";
 import {uploadToCloudinary} from "@/api/images.ts";
 import {countries} from "@/composables/countries.ts";
+import TradingWalletSection from "@/components/wallet/TradingWalletSection.vue";
 
 const queryClient = useQueryClient();
 const authStore = useAuthStore();

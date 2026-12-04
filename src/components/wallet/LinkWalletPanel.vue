@@ -43,6 +43,7 @@ import { computed } from "vue";
 import { useMutation } from "@tanstack/vue-query";
 import { linkWallet, requestWalletChallenge } from "@/api/wallet";
 import type { WalletLink } from "@/models/Wallet";
+import { useRefreshUserWallet } from "@/queries/wallet.queries";
 import {
   type Eip1193Provider,
   NETWORK_ERROR_MESSAGE,
@@ -55,6 +56,8 @@ import WalletPageExit from "./WalletPageExit.vue";
 
 const props = defineProps<{ address?: string; isPopup: boolean }>();
 const emit = defineEmits<{ linked: [link: WalletLink] }>();
+
+const refreshUserWallet = useRefreshUserWallet();
 
 const {
   mutate: startLink,
@@ -69,7 +72,10 @@ const {
       address: props.address,
       api: { requestChallenge: requestWalletChallenge, link: linkWallet },
     }),
-  onSuccess: (newLink) => emit("linked", newLink),
+  onSuccess: (newLink) => {
+    refreshUserWallet(newLink.user_id);
+    emit("linked", newLink);
+  },
 });
 
 const errorMessage = computed(() => {

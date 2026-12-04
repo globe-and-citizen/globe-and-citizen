@@ -97,6 +97,11 @@ export function isSameAddress(first: string, second: string): boolean {
   return first.toLowerCase() === second.toLowerCase();
 }
 
+/** Shortens a wallet address to `0x1234…abcd` for display. */
+export function shortenAddress(address: string): string {
+  return `${address.slice(0, 6)}…${address.slice(-4)}`;
+}
+
 export function matchLinkedWallet(
   linkedWallet: WalletLink | null,
   address: string,
