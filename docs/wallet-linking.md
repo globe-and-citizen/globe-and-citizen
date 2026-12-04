@@ -27,8 +27,8 @@ A signed-in Globe & Citizen journalist can link the Ethereum wallet they trade w
 
 The **Trading wallet** section of `/profile/profile-settings` is shown only to the signed-in owner of the account.
 
-- With a linked wallet, it shows the shortened address (full address on hover, **Copy** button), the date it was linked and an **Unlink** button. Unlinking asks for confirmation, calls `DELETE /v1/users/me/wallet` and refreshes the section.
-- Without a wallet, **Link a wallet** opens `/link-wallet` with no parameters. The page links the wallet's active account and, on success, offers **Back to your profile**.
+- With a linked wallet, it shows the shortened address (`0x1234…abcd`, never the full address), the date it was linked and an **Unlink** button. Unlinking asks for confirmation, calls `DELETE /v1/users/me/wallet` and refreshes the section.
+- Without a wallet, **Link a wallet** opens `/link-wallet?returnTo=/profile/profile-settings`. The page links the wallet's active account and, on success, goes back to `returnTo` with a confirmation toast.
 
 ### From Trader_GNC
 
@@ -39,17 +39,18 @@ Open the page, ideally with `window.open`:
 /link-wallet?address=0x<wallet>&origin=<opener origin>&action=unlink
 ```
 
-| Parameter | Required             | Meaning                                                                                                                          |
-| --------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `address` | with `action=unlink` | Wallet to link or unlink, `0x` followed by 40 hex characters, any case. Without it, the page links the wallet's active account. |
-| `origin`  | for the popup reply  | Origin of the opening app, such as `http://localhost:5173`. Must be listed in `VITE_WALLET_LINK_ALLOWED_ORIGINS`.                |
-| `action`  | no                   | `unlink` to unlink `address`. Any other value, or none, links.                                                                   |
+| Parameter  | Required             | Meaning                                                                                                                                      |
+| ---------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `address`  | with `action=unlink` | Wallet to link or unlink, `0x` followed by 40 hex characters, any case. Without it, the page links the wallet's active account.              |
+| `origin`   | for the popup reply  | Origin of the opening app, such as `http://localhost:5173`. Must be listed in `VITE_WALLET_LINK_ALLOWED_ORIGINS`.                            |
+| `action`   | no                   | `unlink` to unlink `address`. Any other value, or none, links.                                                                               |
+| `returnTo` | no                   | Outside a popup, the in-app path to go back to once done (`/` then not `/` or `\`). Anything else falls back to `/profile/profile-settings`. |
 
 When the user is not signed in, the page sends them to `/sign-in` and back.
 
 #### Linking
 
-The user presses **Link this wallet**; the page connects the wallet (`eth_requestAccounts`), requests the challenge, asks the wallet to sign it and sends the signature. On success, if the page has an opener and an allowed `origin`, it posts this message and closes itself:
+The user presses **Link this wallet**; the page connects the wallet (`eth_requestAccounts`), requests the challenge, asks the wallet to sign it and sends the signature. On success, if the page has an opener and an allowed `origin`, it posts this message; a popup then closes itself, so the user is back where they were in the opening app:
 
 ```ts
 window.opener.postMessage(
@@ -71,7 +72,7 @@ The page shows the signed-in account and `address`, then reads the account's wal
 - Linked to another wallet: the page says so and offers nothing; no message is posted.
 - No wallet (`404`): the page says the wallet is already unlinked and posts the message below anyway.
 
-After a successful unlink, or when the wallet was already unlinked, the page posts this message once, if it has an opener and an allowed `origin`, and shows "You can close this window." It does not close itself:
+After a successful unlink, or when the wallet was already unlinked, the page posts this message once, if it has an opener and an allowed `origin`, and a popup then closes itself:
 
 ```ts
 window.opener.postMessage(
@@ -89,31 +90,31 @@ Trader_GNC must check `event.origin` against the G&C front's origin and `event.d
 
 The page shows a clear message for each linking state:
 
-| State          | Cause                                                                     |
-| -------------- | ------------------------------------------------------------------------- |
-| Waiting        | The page waits for the wallet (`Check your wallet…`).                     |
-| Linked         | The backend accepted the signature.                                       |
-| No wallet      | No `window.ethereum` in the browser, or the wallet exposes no account.    |
-| Wrong account  | The wallet's active account is not `address`.                             |
-| Declined       | The user rejected the connection or the signature (EIP-1193 code `4001`). |
-| Wallet error   | The wallet returned another error.                                        |
-| Already linked | `409`: the wallet belongs to another G&C account.                         |
-| Expired        | The 10-minute challenge expired or was already used.                      |
-| Refused        | Another `400`, such as a signature from another wallet.                   |
-| Network error  | The API could not be reached.                                             |
+| State          | Cause                                                                        |
+| -------------- | ---------------------------------------------------------------------------- |
+| Waiting        | The page waits for the wallet (`Check your wallet…`).                        |
+| Linked         | The backend accepted the signature.                                          |
+| No wallet      | No `window.ethereum` in the browser, or the wallet exposes no account.       |
+| Wrong account  | The wallet's active account is not `address`.                                |
+| Declined       | The user rejected the connection or the signature (EIP-1193 code `4001`).    |
+| Wallet error   | The wallet returned another error.                                           |
+| Already linked | `409`: the wallet belongs to another G&C account.                            |
+| Expired        | The 10-minute challenge expired or was already used.                         |
+| Refused        | Another `400`, such as a signature from another wallet.                      |
+| Network error  | The API could not be reached.                                                |
 | Invalid link   | `address` is malformed, or missing with `action=unlink`: no button is shown. |
 
 And for each unlinking state:
 
-| State            | Cause                                                       |
-| ---------------- | ----------------------------------------------------------- |
-| Checking         | The page reads the account's wallet.                        |
-| Ready            | The account's wallet is `address`: **Unlink this wallet**.  |
-| Unlinked         | `DELETE /v1/users/me/wallet` succeeded.                     |
-| Already unlinked | The account has no wallet.                                  |
+| State            | Cause                                                        |
+| ---------------- | ------------------------------------------------------------ |
+| Checking         | The page reads the account's wallet.                         |
+| Ready            | The account's wallet is `address`: **Unlink this wallet**.   |
+| Unlinked         | `DELETE /v1/users/me/wallet` succeeded.                      |
+| Already unlinked | The account has no wallet.                                   |
 | Other wallet     | The account is linked to another wallet: nothing is offered. |
-| Refused          | The API answered with an error status.                      |
-| Network error    | The API could not be reached.                               |
+| Refused          | The API answered with an error status.                       |
+| Network error    | The API could not be reached.                                |
 
 Configuration: set `VITE_WALLET_LINK_ALLOWED_ORIGINS` to the comma-separated Trader_GNC origins (production, development, `http://localhost:5173`) at build time. In Cloud Build, set the `_VITE_WALLET_LINK_ALLOWED_ORIGINS` substitution on the trigger; it defaults to empty, which disables the popup reply.
 
