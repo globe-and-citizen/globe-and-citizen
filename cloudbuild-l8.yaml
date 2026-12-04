@@ -18,6 +18,7 @@ steps:
       - "VITE_OTEL_PROPAGATE_URLS=$_VITE_OTEL_PROPAGATE_URLS"
       - "VITE_SERVICE_NAME=$_VITE_SERVICE_NAME"
       - "VITE_APP_VERSION=$_VITE_APP_VERSION"
+      - "VITE_WALLET_LINK_ALLOWED_ORIGINS=$_VITE_WALLET_LINK_ALLOWED_ORIGINS"
 
   # Deploy to Cloud Storage
   - name: gcr.io/google.com/cloudsdktool/cloud-sdk
@@ -26,3 +27,7 @@ steps:
 
 options:
   defaultLogsBucketBehavior: REGIONAL_USER_OWNED_BUCKET
+
+substitutions:
+  # Trader_GNC origins the wallet-link page may send users back to; set it on the trigger
+  _VITE_WALLET_LINK_ALLOWED_ORIGINS: ""

@@ -3,6 +3,7 @@ import { useAuthStore } from "../store/authStore";
 import { toast, type ToastOptions } from "vue3-toastify";
 import {
   API_BASE_URL,
+  REDIRECT_AFTER_LOGIN_KEY,
   REFRESH_TOKEN_URL,
   SIGN_IN_URL,
   SIGN_UP_URL,
@@ -53,7 +54,7 @@ export async function fetchWithAuth(
   const refreshToken = authStore.refreshToken;
 
   if (!token) {
-    sessionStorage.setItem("redirectAfterLogin", window.location.href);
+    sessionStorage.setItem(REDIRECT_AFTER_LOGIN_KEY, window.location.href);
     window.location.replace(SIGN_IN_URL);
     throw new Error("Redirecting to sign-in page");
   }
@@ -156,10 +157,10 @@ export async function setSignedInUser(
     authStore.setToken(responseData.data.token);
     authStore.setUser(responseData.data.user);
     authStore.setRefreshToken(responseData.data.refresh_token);
-    const redirectUrl = sessionStorage.getItem("redirectAfterLogin");
+    const redirectUrl = sessionStorage.getItem(REDIRECT_AFTER_LOGIN_KEY);
     if (redirectUrl) {
       window.location.href = redirectUrl;
-      sessionStorage.removeItem("redirectAfterLogin");
+      sessionStorage.removeItem(REDIRECT_AFTER_LOGIN_KEY);
     } else {
       window.location.href = "/";
     }

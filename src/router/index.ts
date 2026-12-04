@@ -10,6 +10,7 @@ import OpinionView from "../views/Opinion/OpinionView.vue";
 import ProfilePageView from "../views/ProfilePageView.vue";
 import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "../store/authStore";
+import { REDIRECT_AFTER_LOGIN_KEY } from "@/api/constants";
 import PublicLayout from "../layouts/PublicLayout.vue";
 import AdminLayout from "../layouts/AdminLayout.vue";
 import AdminDashboard from "@/views/AdminPanel/AdminDashboard.vue";
@@ -184,6 +185,12 @@ const routes = [
       // { path: "settings", component: SettingsView },
     ],
   },
+  {
+    path: "/link-wallet",
+    name: "LinkWalletView",
+    component: () => import("@/views/LinkWalletView.vue"),
+    meta: { requiresAuth: true },
+  },
 ];
 
 export const router = createRouter({
@@ -218,7 +225,7 @@ router.beforeEach((to, _, next) => {
     if (isLoggedIn) {
       next();
     } else {
-      // Redirect to sign-in if the user is not authenticated
+      sessionStorage.setItem(REDIRECT_AFTER_LOGIN_KEY, to.fullPath);
       next({ path: "/sign-in" });
     }
   } else if (
