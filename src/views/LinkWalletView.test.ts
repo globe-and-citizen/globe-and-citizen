@@ -17,6 +17,8 @@ const TRADER_ORIGIN = vi.hoisted(() => {
   vi.stubEnv("VITE_WALLET_LINK_ALLOWED_ORIGINS", origin);
   return origin;
 });
+const TRADER_RETURN_URL = `${TRADER_ORIGIN}/portfolio?tab=open`;
+const TRADER_RETURN_PARAM = encodeURIComponent(TRADER_RETURN_URL);
 
 const { LinkWalletPanel, UnlinkWalletPanel, EmptyPage } = vi.hoisted(() => {
   const empty = (emits: string[] = []) => ({ emits, render: () => null });
@@ -60,49 +62,51 @@ describe("LinkWalletView", () => {
   beforeEach(() => {
     vi.mocked(toast).mockReset();
     vi.spyOn(window, "close").mockImplementation(() => {});
+    vi.spyOn(window.location, "assign").mockImplementation(() => {});
   });
 
   afterEach(() => {
-    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
-  it("tells Trader the wallet is linked and leaves the popup to it", async () => {
-    const opener = { postMessage: vi.fn() };
-    vi.stubGlobal("opener", opener);
-    const { wrapper, router } = await mountView(
-      `/link-wallet?address=${WALLET}&origin=${TRADER_ORIGIN}`,
+  it("sends the user back to Trader with the link result", async () => {
+    const { wrapper } = await mountView(
+      `/link-wallet?address=${WALLET}&returnTo=${TRADER_RETURN_PARAM}`,
     );
 
     wrapper.findComponent(LinkWalletPanel).vm.$emit("linked", LINK);
     await flushPromises();
 
-    expect(opener.postMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "gnc:wallet-linked" }),
-      TRADER_ORIGIN,
+    expect(window.location.assign).toHaveBeenCalledWith(
+      `${TRADER_RETURN_URL}&gncWallet=linked`,
     );
-    expect(window.close).not.toHaveBeenCalled();
-    expect(router.currentRoute.value.path).toBe("/link-wallet");
   });
 
-  it("tells Trader the wallet is unlinked and leaves the popup to it", async () => {
-    const opener = { postMessage: vi.fn() };
-    vi.stubGlobal("opener", opener);
+  it("sends the user back to Trader with the unlink result", async () => {
     const { wrapper } = await mountView(
-      `/link-wallet?address=${WALLET}&action=unlink&origin=${TRADER_ORIGIN}`,
+      `/link-wallet?address=${WALLET}&action=unlink&returnTo=${TRADER_RETURN_PARAM}`,
     );
 
     wrapper.findComponent(UnlinkWalletPanel).vm.$emit("unlinked", WALLET);
     await flushPromises();
 
-    expect(opener.postMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "gnc:wallet-unlinked" }),
-      TRADER_ORIGIN,
+    expect(window.location.assign).toHaveBeenCalledWith(
+      `${TRADER_RETURN_URL}&gncWallet=unlinked`,
     );
+  });
+
+  it("never closes the window when sending the user back to Trader", async () => {
+    const { wrapper } = await mountView(
+      `/link-wallet?address=${WALLET}&returnTo=${TRADER_RETURN_PARAM}`,
+    );
+
+    wrapper.findComponent(LinkWalletPanel).vm.$emit("linked", LINK);
+    await flushPromises();
+
     expect(window.close).not.toHaveBeenCalled();
   });
 
-  it("goes back where the user was once the wallet is linked", async () => {
+  it("goes back to the in-app page with a confirmation once linked", async () => {
     const { wrapper, router } = await mountView(
       "/link-wallet?returnTo=%2Fprofile%2Fprofile-settings",
     );
@@ -117,6 +121,6 @@ describe("LinkWalletView", () => {
       "Your wallet is now linked to your Globe & Citizen account.",
       { type: "success" },
     );
-    expect(window.close).not.toHaveBeenCalled();
+    expect(window.location.assign).not.toHaveBeenCalled();
   });
 });

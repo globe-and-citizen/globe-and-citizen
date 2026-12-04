@@ -4,16 +4,12 @@ import {
   type Eip1193Provider,
   type WalletLinkApi,
   WalletLinkError,
-  WALLET_LINKED_MESSAGE_TYPE,
-  WALLET_UNLINKED_MESSAGE_TYPE,
+  addWalletResult,
   linkInjectedWallet,
   matchLinkedWallet,
-  notifyOpener,
   parseAllowedOrigins,
-  parseReturnPath,
+  parseReturnTarget,
   parseWalletPageRequest,
-  walletLinkedMessage,
-  walletUnlinkedMessage,
 } from "./walletLink";
 
 const WALLET = "0xF39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
@@ -22,6 +18,10 @@ const CHALLENGE_MESSAGE =
   "Globe & Citizen wants you to link this wallet to your account.\n\nWallet: 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266";
 const SIGNATURE = "0xsignature";
 const TRADER_ORIGIN = "https://trader.example.com";
+const PROFILE_SETTINGS_TARGET = {
+  kind: "in-app",
+  path: "/profile/profile-settings",
+};
 
 const LINK: WalletLink = {
   user_id: 42,
@@ -229,94 +229,6 @@ describe("linkInjectedWallet", () => {
   });
 });
 
-describe("notifyOpener", () => {
-  it("posts the link to an allowed opener origin", () => {
-    const opener = { postMessage: vi.fn() };
-
-    const hasNotified = notifyOpener({
-      opener,
-      origin: TRADER_ORIGIN,
-      allowedOrigins: [TRADER_ORIGIN],
-      message: walletLinkedMessage(LINK),
-    });
-
-    expect(hasNotified).toBe(true);
-    expect(opener.postMessage).toHaveBeenCalledWith(
-      {
-        type: WALLET_LINKED_MESSAGE_TYPE,
-        walletAddress: LINK.wallet_address,
-        userId: LINK.user_id,
-        username: LINK.username,
-      },
-      TRADER_ORIGIN,
-    );
-  });
-
-  it("ignores an origin outside the allowlist", () => {
-    const opener = { postMessage: vi.fn() };
-
-    const hasNotified = notifyOpener({
-      opener,
-      origin: "https://evil.example.com",
-      allowedOrigins: [TRADER_ORIGIN],
-      message: walletLinkedMessage(LINK),
-    });
-
-    expect(hasNotified).toBe(false);
-    expect(opener.postMessage).not.toHaveBeenCalled();
-  });
-
-  it("does nothing when the page was not opened as a popup", () => {
-    const hasNotified = notifyOpener({
-      opener: null,
-      origin: TRADER_ORIGIN,
-      allowedOrigins: [TRADER_ORIGIN],
-      message: walletLinkedMessage(LINK),
-    });
-
-    expect(hasNotified).toBe(false);
-  });
-});
-
-describe("walletUnlinkedMessage", () => {
-  it("carries the unlinked wallet in lowercase", () => {
-    expect(walletUnlinkedMessage(WALLET)).toEqual({
-      type: WALLET_UNLINKED_MESSAGE_TYPE,
-      walletAddress: WALLET.toLowerCase(),
-    });
-  });
-});
-
-describe("notifyOpener with an unlink message", () => {
-  it("posts the unlink to an allowed opener origin", () => {
-    const opener = { postMessage: vi.fn() };
-    const message = walletUnlinkedMessage(WALLET);
-
-    notifyOpener({
-      opener,
-      origin: TRADER_ORIGIN,
-      allowedOrigins: [TRADER_ORIGIN],
-      message,
-    });
-
-    expect(opener.postMessage).toHaveBeenCalledWith(message, TRADER_ORIGIN);
-  });
-
-  it("does not post the unlink to an origin outside the allowlist", () => {
-    const opener = { postMessage: vi.fn() };
-
-    const hasNotified = notifyOpener({
-      opener,
-      origin: "https://evil.example.com",
-      allowedOrigins: [TRADER_ORIGIN],
-      message: walletUnlinkedMessage(WALLET),
-    });
-
-    expect(hasNotified).toBe(false);
-    expect(opener.postMessage).not.toHaveBeenCalled();
-  });
-});
-
 describe("parseWalletPageRequest", () => {
   it("links the wallet's active account when the query has no address", () => {
     expect(parseWalletPageRequest({})).toEqual({ mode: "link" });
@@ -348,23 +260,61 @@ describe("parseWalletPageRequest", () => {
   });
 });
 
-describe("parseReturnPath", () => {
+describe("parseReturnTarget", () => {
+  const allowedOrigins = [TRADER_ORIGIN];
+
+  it("returns to an allowed app at the URL it gave", () => {
+    const returnTo = `${TRADER_ORIGIN}/portfolio?tab=open`;
+
+    expect(parseReturnTarget(returnTo, allowedOrigins)).toEqual({
+      kind: "external",
+      url: returnTo,
+    });
+  });
+
   it("returns to the in-app path the user came from", () => {
-    expect(parseReturnPath("/predictions?tab=open")).toBe(
-      "/predictions?tab=open",
+    expect(parseReturnTarget("/predictions?tab=open", allowedOrigins)).toEqual({
+      kind: "in-app",
+      path: "/predictions?tab=open",
+    });
+  });
+
+  it("falls back to the profile settings without returnTo", () => {
+    expect(parseReturnTarget(undefined, allowedOrigins)).toEqual(
+      PROFILE_SETTINGS_TARGET,
     );
   });
 
-  it("falls back to the profile settings without a path", () => {
-    expect(parseReturnPath(undefined)).toBe("/profile/profile-settings");
-  });
-
   it.each([
-    "https://evil.example.com",
+    "https://evil.example.com/portfolio",
+    "javascript:alert(document.domain)",
+    "data:text/html,<script>alert(1)</script>",
     "//evil.example.com",
     "/\\evil.example.com",
-  ])("never leaves the app for %s", (returnTo) => {
-    expect(parseReturnPath(returnTo)).toBe("/profile/profile-settings");
+  ])("never sends the user to %s", (returnTo) => {
+    expect(parseReturnTarget(returnTo, allowedOrigins)).toEqual(
+      PROFILE_SETTINGS_TARGET,
+    );
+  });
+});
+
+describe("addWalletResult", () => {
+  it("adds the result as the URL's query", () => {
+    expect(addWalletResult(`${TRADER_ORIGIN}/portfolio`, "linked")).toBe(
+      `${TRADER_ORIGIN}/portfolio?gncWallet=linked`,
+    );
+  });
+
+  it("adds the result after an existing query", () => {
+    expect(
+      addWalletResult(`${TRADER_ORIGIN}/portfolio?tab=open`, "unlinked"),
+    ).toBe(`${TRADER_ORIGIN}/portfolio?tab=open&gncWallet=unlinked`);
+  });
+
+  it("keeps the URL's hash after the query", () => {
+    expect(
+      addWalletResult(`${TRADER_ORIGIN}/portfolio?tab=open#top`, "linked"),
+    ).toBe(`${TRADER_ORIGIN}/portfolio?tab=open&gncWallet=linked#top`);
   });
 });
 

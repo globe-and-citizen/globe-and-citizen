@@ -24,9 +24,13 @@
           v-if="request.mode === 'unlink'"
           :address="request.address"
           :user-id="user.id"
-          @unlinked="onUnlinked"
+          @unlinked="returnWith('unlinked')"
         />
-        <LinkWalletPanel v-else :address="request.address" @linked="onLinked" />
+        <LinkWalletPanel
+          v-else
+          :address="request.address"
+          @linked="returnWith('linked')"
+        />
       </template>
     </section>
   </main>
@@ -39,21 +43,23 @@ import { toast } from "vue3-toastify";
 import logo from "@/assets/logo.svg";
 import LinkWalletPanel from "@/components/wallet/LinkWalletPanel.vue";
 import UnlinkWalletPanel from "@/components/wallet/UnlinkWalletPanel.vue";
-import type { WalletLink } from "@/models/Wallet";
 import { useAuthStore } from "@/store/authStore";
 import {
-  type WalletOpenerMessage,
-  notifyOpener,
+  type WalletLinkResult,
+  addWalletResult,
   parseAllowedOrigins,
-  parseReturnPath,
+  parseReturnTarget,
   parseWalletPageRequest,
-  walletLinkedMessage,
-  walletUnlinkedMessage,
 } from "@/utils/walletLink";
 
-const ALLOWED_OPENER_ORIGINS = parseAllowedOrigins(
+const ALLOWED_RETURN_ORIGINS = parseAllowedOrigins(
   import.meta.env.VITE_WALLET_LINK_ALLOWED_ORIGINS,
 );
+
+const SUCCESS_MESSAGES: Record<WalletLinkResult, string> = {
+  linked: "Your wallet is now linked to your Globe & Citizen account.",
+  unlinked: "Your wallet is no longer linked to your Globe & Citizen account.",
+};
 
 const route = useRoute();
 const router = useRouter();
@@ -61,40 +67,18 @@ const authStore = useAuthStore();
 
 const user = computed(() => authStore.user);
 const request = computed(() => parseWalletPageRequest(route.query));
-const isPopup = Boolean(window.opener);
+const returnTarget = computed(() =>
+  parseReturnTarget(route.query.returnTo, ALLOWED_RETURN_ORIGINS),
+);
 
-const openerOrigin = computed(() => {
-  const { origin } = route.query;
-  return typeof origin === "string" ? origin : undefined;
-});
-
-function onLinked(link: WalletLink) {
-  notifyTrader(walletLinkedMessage(link));
-  leavePage("Your wallet is now linked to your Globe & Citizen account.");
-}
-
-function onUnlinked(address: string) {
-  notifyTrader(walletUnlinkedMessage(address));
-  leavePage("Your wallet is no longer linked to your Globe & Citizen account.");
-}
-
-function notifyTrader(message: WalletOpenerMessage) {
-  notifyOpener({
-    opener: window.opener,
-    origin: openerOrigin.value,
-    allowedOrigins: ALLOWED_OPENER_ORIGINS,
-    message,
-  });
-}
-
-/**
- * Once done, a page goes back where the user was. A popup is left to the app
- * that opened it, which closes it on the message: a page never closes a window
- * itself, which could take the user's browser down with it.
- */
-function leavePage(successMessage: string) {
-  if (isPopup) return;
-  toast(successMessage, { type: "success" });
-  void router.replace(parseReturnPath(route.query.returnTo));
+/** Sends the user back where they came from, telling another app the result in the URL. */
+function returnWith(result: WalletLinkResult) {
+  const target = returnTarget.value;
+  if (target.kind === "external") {
+    window.location.assign(addWalletResult(target.url, result));
+    return;
+  }
+  toast(SUCCESS_MESSAGES[result], { type: "success" });
+  void router.replace(target.path);
 }
 </script>

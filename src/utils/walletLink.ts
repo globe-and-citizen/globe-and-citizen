@@ -35,24 +35,6 @@ export class WalletLinkError extends Error {
   }
 }
 
-export const WALLET_LINKED_MESSAGE_TYPE = "gnc:wallet-linked";
-export const WALLET_UNLINKED_MESSAGE_TYPE = "gnc:wallet-unlinked";
-
-export type WalletLinkedMessage = {
-  type: typeof WALLET_LINKED_MESSAGE_TYPE;
-  walletAddress: string;
-  userId: number;
-  username: string;
-};
-
-export type WalletUnlinkedMessage = {
-  type: typeof WALLET_UNLINKED_MESSAGE_TYPE;
-  walletAddress: string;
-};
-
-/** A message posted to the window that opened the page (Trader_GNC). */
-export type WalletOpenerMessage = WalletLinkedMessage | WalletUnlinkedMessage;
-
 /** How an account's linked wallet compares with a requested address. */
 export type LinkedWalletMatch = "none" | "same" | "other";
 
@@ -102,14 +84,54 @@ export const PROFILE_SETTINGS_PATH = "/profile/profile-settings";
 /** An in-app path: one leading slash, never `//` or `/\`, which browsers read as another host. */
 const IN_APP_PATH_PATTERN = /^\/(?![/\\])/;
 
+const WEB_PROTOCOLS = ["http:", "https:"];
+
+/** What the user did on the page, as reported to the app that sent them. */
+export type WalletLinkResult = "linked" | "unlinked";
+
+const WALLET_RESULT_PARAM = "gncWallet";
+
+/** Where the page sends the user back: an allowed app, such as G&C Trader, or a path of this one. */
+export type ReturnTarget =
+  { kind: "external"; url: string } | { kind: "in-app"; path: string };
+
+const PROFILE_SETTINGS_TARGET: ReturnTarget = {
+  kind: "in-app",
+  path: PROFILE_SETTINGS_PATH,
+};
+
 /**
- * Where the page sends the user once the wallet is linked or unlinked:
- * the in-app path they came from, or their profile settings.
+ * Reads `returnTo`: an http(s) URL on an allowed origin, or an in-app path.
+ * Anything else falls back to the profile settings.
  */
-export function parseReturnPath(returnTo: unknown): string {
-  const isInAppPath =
-    typeof returnTo === "string" && IN_APP_PATH_PATTERN.test(returnTo);
-  return isInAppPath ? returnTo : PROFILE_SETTINGS_PATH;
+export function parseReturnTarget(
+  returnTo: unknown,
+  allowedOrigins: readonly string[],
+): ReturnTarget {
+  if (typeof returnTo !== "string") return PROFILE_SETTINGS_TARGET;
+  if (isAllowedWebUrl(returnTo, allowedOrigins)) {
+    return { kind: "external", url: returnTo };
+  }
+  if (IN_APP_PATH_PATTERN.test(returnTo)) {
+    return { kind: "in-app", path: returnTo };
+  }
+  return PROFILE_SETTINGS_TARGET;
+}
+
+function isAllowedWebUrl(
+  value: string,
+  allowedOrigins: readonly string[],
+): boolean {
+  if (!URL.canParse(value)) return false;
+  const { protocol, origin } = new URL(value);
+  return WEB_PROTOCOLS.includes(protocol) && allowedOrigins.includes(origin);
+}
+
+/** Adds `gncWallet=<result>` to `url`, keeping its query and hash. */
+export function addWalletResult(url: string, result: WalletLinkResult): string {
+  const target = new URL(url);
+  target.searchParams.set(WALLET_RESULT_PARAM, result);
+  return target.href;
 }
 
 /** Shortens a wallet address to `0x1234…abcd` for display. */
@@ -237,43 +259,6 @@ export function describeWalletApiError(error: unknown): string {
     return `Globe & Citizen refused the request (${error.message}). Try again.`;
   }
   return NETWORK_ERROR_MESSAGE;
-}
-
-export function walletLinkedMessage(link: WalletLink): WalletLinkedMessage {
-  return {
-    type: WALLET_LINKED_MESSAGE_TYPE,
-    walletAddress: link.wallet_address,
-    userId: link.user_id,
-    username: link.username,
-  };
-}
-
-export function walletUnlinkedMessage(address: string): WalletUnlinkedMessage {
-  return {
-    type: WALLET_UNLINKED_MESSAGE_TYPE,
-    walletAddress: address.toLowerCase(),
-  };
-}
-
-/**
- * Posts `message` to the window that opened this page (Trader_GNC), only
- * when the given `origin` is allowlisted, and returns whether it did.
- */
-export function notifyOpener({
-  opener,
-  origin,
-  allowedOrigins,
-  message,
-}: {
-  opener: Pick<Window, "postMessage"> | null | undefined;
-  origin: string | undefined;
-  allowedOrigins: readonly string[];
-  message: WalletOpenerMessage;
-}): boolean {
-  if (!opener || !origin || !allowedOrigins.includes(origin)) return false;
-
-  opener.postMessage(message, origin);
-  return true;
 }
 
 /** Parses a comma-separated list of origins, such as an env variable. */
