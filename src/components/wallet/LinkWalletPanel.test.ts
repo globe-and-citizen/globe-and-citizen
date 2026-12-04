@@ -34,9 +34,7 @@ describe("LinkWalletPanel without an address", () => {
 
     expect(requestWalletChallenge).toHaveBeenCalledWith(WALLET);
     expect(linkWallet).toHaveBeenCalledOnce();
-    expect(wrapper.find('[data-test="wallet"]').text()).toBe(
-      LINK.wallet_address,
-    );
+    expect(wrapper.find('[data-test="wallet"]').text()).toBe("0xf39f…2266");
     expect(wrapper.find('[data-test="success"]').exists()).toBe(true);
     expect(wrapper.emitted("linked")).toEqual([[LINK]]);
   });

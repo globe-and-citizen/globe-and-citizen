@@ -36,12 +36,12 @@ describe("TradingWalletSection", () => {
     vi.mocked(unlinkWallet).mockReset().mockResolvedValue();
   });
 
-  it("shows the linked wallet shortened, with the full address as its title", async () => {
+  it("shows the linked wallet shortened only", async () => {
     const wrapper = await mountSection();
 
-    const wallet = wrapper.find('[data-test="wallet"]');
-    expect(wallet.text()).toBe("0xf39f…2266");
-    expect(wallet.attributes("title")).toBe(LINK.wallet_address);
+    expect(wrapper.find('[data-test="wallet"]').text()).toBe("0xf39f…2266");
+    expect(wrapper.html()).not.toContain(LINK.wallet_address);
+    expect(wrapper.text()).not.toContain("Copy");
     expect(wrapper.find('[data-test="linked-at"]').text()).toBe(
       "Linked on December 2, 2026",
     );
@@ -69,6 +69,18 @@ describe("TradingWalletSection", () => {
 
     expect(unlinkWallet).toHaveBeenCalledOnce();
     expect(wrapper.find('[data-test="no-wallet"]').exists()).toBe(true);
+  });
+
+  it("names the wallet shortened in the unlink confirmation", async () => {
+    const wrapper = await mountSection();
+
+    await wrapper.find('[data-test="unlink"]').trigger("click");
+    await flushPromises();
+
+    expect(document.body.textContent).toContain(
+      "0xf39f…2266 will no longer be linked",
+    );
+    expect(document.body.innerHTML).not.toContain(LINK.wallet_address);
   });
 
   it("keeps the wallet when the unlink is cancelled", async () => {

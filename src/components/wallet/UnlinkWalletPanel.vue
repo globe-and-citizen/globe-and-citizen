@@ -42,7 +42,8 @@
       data-test="other-wallet"
     >
       Your Globe &amp; Citizen account is linked to another wallet,
-      {{ linkedWallet?.wallet_address }}. Nothing was changed.
+      {{ shortenAddress(linkedWallet?.wallet_address ?? "") }}. Nothing was
+      changed.
     </p>
 
     <template v-else>
@@ -73,7 +74,11 @@ import {
   useUnlinkWalletMutation,
   useUserWalletQuery,
 } from "@/queries/wallet.queries";
-import { describeWalletApiError, matchLinkedWallet } from "@/utils/walletLink";
+import {
+  describeWalletApiError,
+  matchLinkedWallet,
+  shortenAddress,
+} from "@/utils/walletLink";
 import WalletAccountDetails from "./WalletAccountDetails.vue";
 
 const props = defineProps<{

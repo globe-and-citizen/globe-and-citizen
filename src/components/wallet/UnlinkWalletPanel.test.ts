@@ -42,6 +42,7 @@ describe("UnlinkWalletPanel", () => {
   it("offers to unlink the wallet linked to the account", async () => {
     const wrapper = await mountPanel();
 
+    expect(wrapper.find('[data-test="wallet"]').text()).toBe("0xF39F…2266");
     expect(unlinkButton(wrapper).text()).toBe("Unlink this wallet");
   });
 
@@ -79,14 +80,16 @@ describe("UnlinkWalletPanel", () => {
     const wrapper = await mountPanel();
 
     expect(wrapper.find('[data-test="other-wallet"]').text()).toContain(
-      OTHER_WALLET,
+      "0x7099…79c8",
     );
     expect(unlinkButton(wrapper).exists()).toBe(false);
     expect(wrapper.emitted("unlinked")).toBeUndefined();
   });
 
   it("shows a network error when the account cannot be checked", async () => {
-    vi.mocked(getUserWallet).mockRejectedValue(new TypeError("Failed to fetch"));
+    vi.mocked(getUserWallet).mockRejectedValue(
+      new TypeError("Failed to fetch"),
+    );
 
     const wrapper = await mountPanel();
 

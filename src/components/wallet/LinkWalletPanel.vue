@@ -1,8 +1,8 @@
 <template>
   <div>
     <p class="mb-4 text-sm text-black-100 sm:text-base">
-      Sign a message with your wallet to prove you own it. This costs no gas
-      and sends no transaction.
+      Sign a message with your wallet to prove you own it. This costs no gas and
+      sends no transaction.
     </p>
 
     <WalletAccountDetails :wallet-address="link?.wallet_address ?? address" />
@@ -49,6 +49,7 @@ import {
   WalletLinkError,
   type WalletLinkErrorKind,
   linkInjectedWallet,
+  shortenAddress,
 } from "@/utils/walletLink";
 import WalletAccountDetails from "./WalletAccountDetails.vue";
 
@@ -87,7 +88,7 @@ const ERROR_MESSAGES: Record<WalletLinkErrorKind, (detail: string) => string> =
     "no-wallet": () =>
       "No Ethereum wallet was found in this browser. Install or unlock a wallet such as MetaMask, then try again.",
     "wrong-account": (activeAccount) =>
-      `Your wallet is using ${activeAccount}. Switch to ${props.address} in your wallet, then try again.`,
+      `Your wallet is using ${shortenAddress(activeAccount)}. Switch to ${shortenAddress(props.address ?? "")} in your wallet, then try again.`,
     rejected: () =>
       "You declined the request in your wallet. Nothing was linked.",
     "wallet-error": (detail) =>

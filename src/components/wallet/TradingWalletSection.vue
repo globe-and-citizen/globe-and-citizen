@@ -20,22 +20,13 @@
 
     <div v-else-if="wallet" class="flex flex-wrap items-center gap-4 py-4">
       <div>
-        <p
-          class="font-mono"
-          :title="wallet.wallet_address"
-          data-test="wallet"
-        >
+        <p class="font-mono" data-test="wallet">
           {{ shortenAddress(wallet.wallet_address) }}
         </p>
         <p class="text-xs text-[#8F8F8F] mt-1" data-test="linked-at">
           Linked on {{ dayjs(wallet.linked_at).format("MMMM D, YYYY") }}
         </p>
       </div>
-      <Button
-        variant="tertiary"
-        :title="copied ? 'Copied' : 'Copy'"
-        @click="copy(wallet.wallet_address)"
-      />
       <Button
         size="small"
         variant="secondary"
@@ -58,9 +49,9 @@
         <DialogHeader>
           <DialogTitle>Unlink trading wallet</DialogTitle>
           <DialogDescription>
-            {{ wallet?.wallet_address }} will no longer be linked to your
-            Globe &amp; Citizen account. You can link a wallet again at any
-            time.
+            {{ shortenAddress(wallet?.wallet_address ?? "") }} will no longer be
+            linked to your Globe &amp; Citizen account. You can link a wallet
+            again at any time.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter class="flex-col-reverse sm:flex-row sm:gap-1 md:gap-2">
@@ -88,7 +79,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import dayjs from "dayjs";
-import { useClipboard } from "@vueuse/core";
 import { toast } from "vue3-toastify";
 import Button from "@/components/Button.vue";
 import { Button as UiButton } from "@/components/ui/button";
@@ -116,11 +106,12 @@ const props = defineProps<{ userId: number }>();
 const LINK_WALLET_URL = `/link-wallet?returnTo=${encodeURIComponent(PROFILE_SETTINGS_PATH)}`;
 
 const isConfirmOpen = ref(false);
-const { copy, copied } = useClipboard();
 
-const { data: wallet, isPending, error } = useUserWalletQuery(
-  () => props.userId,
-);
+const {
+  data: wallet,
+  isPending,
+  error,
+} = useUserWalletQuery(() => props.userId);
 const { mutate: unlink, isPending: isUnlinking } = useUnlinkWalletMutation(
   () => props.userId,
 );

@@ -6,8 +6,12 @@
     </div>
     <div>
       <dt class="font-semibold">Wallet</dt>
-      <dd class="break-all font-mono" data-test="wallet">
-        {{ walletAddress ?? "The active account of your wallet" }}
+      <dd class="font-mono" data-test="wallet">
+        {{
+          walletAddress
+            ? shortenAddress(walletAddress)
+            : "The active account of your wallet"
+        }}
       </dd>
     </div>
   </dl>
@@ -16,6 +20,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useAuthStore } from "@/store/authStore";
+import { shortenAddress } from "@/utils/walletLink";
 
 defineProps<{ walletAddress?: string }>();
 
