@@ -97,6 +97,21 @@ export function isSameAddress(first: string, second: string): boolean {
   return first.toLowerCase() === second.toLowerCase();
 }
 
+export const PROFILE_SETTINGS_PATH = "/profile/profile-settings";
+
+/** An in-app path: one leading slash, never `//` or `/\`, which browsers read as another host. */
+const IN_APP_PATH_PATTERN = /^\/(?![/\\])/;
+
+/**
+ * Where the page sends the user once the wallet is linked or unlinked:
+ * the in-app path they came from, or their profile settings.
+ */
+export function parseReturnPath(returnTo: unknown): string {
+  const isInAppPath =
+    typeof returnTo === "string" && IN_APP_PATH_PATTERN.test(returnTo);
+  return isInAppPath ? returnTo : PROFILE_SETTINGS_PATH;
+}
+
 /** Shortens a wallet address to `0x1234…abcd` for display. */
 export function shortenAddress(address: string): string {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;

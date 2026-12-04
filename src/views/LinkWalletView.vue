@@ -5,7 +5,9 @@
     >
       <component :is="logo" class="mb-6" />
       <h1 class="mb-2 text-xl font-bold text-secondary-black sm:text-2xl">
-        {{ request.mode === "unlink" ? "Unlink your wallet" : "Link your wallet" }}
+        {{
+          request.mode === "unlink" ? "Unlink your wallet" : "Link your wallet"
+        }}
       </h1>
 
       <p
@@ -22,15 +24,9 @@
           v-if="request.mode === 'unlink'"
           :address="request.address"
           :user-id="user.id"
-          :is-popup="isPopup"
           @unlinked="onUnlinked"
         />
-        <LinkWalletPanel
-          v-else
-          :address="request.address"
-          :is-popup="isPopup"
-          @linked="onLinked"
-        />
+        <LinkWalletPanel v-else :address="request.address" @linked="onLinked" />
       </template>
     </section>
   </main>
@@ -38,7 +34,8 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
+import { toast } from "vue3-toastify";
 import logo from "@/assets/logo.svg";
 import LinkWalletPanel from "@/components/wallet/LinkWalletPanel.vue";
 import UnlinkWalletPanel from "@/components/wallet/UnlinkWalletPanel.vue";
@@ -48,6 +45,7 @@ import {
   type WalletOpenerMessage,
   notifyOpener,
   parseAllowedOrigins,
+  parseReturnPath,
   parseWalletPageRequest,
   walletLinkedMessage,
   walletUnlinkedMessage,
@@ -58,6 +56,7 @@ const ALLOWED_OPENER_ORIGINS = parseAllowedOrigins(
 );
 
 const route = useRoute();
+const router = useRouter();
 const authStore = useAuthStore();
 
 const user = computed(() => authStore.user);
@@ -70,19 +69,31 @@ const openerOrigin = computed(() => {
 });
 
 function onLinked(link: WalletLink) {
-  if (notifyTrader(walletLinkedMessage(link))) window.close();
+  notifyTrader(walletLinkedMessage(link));
+  leavePage("Your wallet is now linked to your Globe & Citizen account.");
 }
 
 function onUnlinked(address: string) {
   notifyTrader(walletUnlinkedMessage(address));
+  leavePage("Your wallet is no longer linked to your Globe & Citizen account.");
 }
 
-function notifyTrader(message: WalletOpenerMessage): boolean {
-  return notifyOpener({
+function notifyTrader(message: WalletOpenerMessage) {
+  notifyOpener({
     opener: window.opener,
     origin: openerOrigin.value,
     allowedOrigins: ALLOWED_OPENER_ORIGINS,
     message,
   });
+}
+
+/** Once done, a popup closes onto the app that opened it; a page goes back where the user was. */
+function leavePage(successMessage: string) {
+  if (isPopup) {
+    window.close();
+    return;
+  }
+  toast(successMessage, { type: "success" });
+  void router.replace(parseReturnPath(route.query.returnTo));
 }
 </script>

@@ -24,7 +24,6 @@ async function mountPanel() {
   const wrapper = mountSignedIn(UnlinkWalletPanel, {
     address: WALLET,
     userId: SIGNED_IN_USER.id,
-    isPopup: true,
   });
   await flushPromises();
   return wrapper;
@@ -57,7 +56,6 @@ describe("UnlinkWalletPanel", () => {
     expect(wrapper.find('[data-test="success"]').text()).toContain(
       "no longer linked",
     );
-    expect(wrapper.text()).toContain("You can close this window.");
     expect(wrapper.emitted("unlinked")).toEqual([[WALLET]]);
   });
 

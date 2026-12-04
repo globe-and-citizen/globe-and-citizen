@@ -14,7 +14,6 @@
       data-test="success"
     >
       <p>This wallet is now linked to your Globe &amp; Citizen account.</p>
-      <WalletPageExit :is-popup="isPopup" />
     </div>
 
     <template v-else>
@@ -52,9 +51,8 @@ import {
   linkInjectedWallet,
 } from "@/utils/walletLink";
 import WalletAccountDetails from "./WalletAccountDetails.vue";
-import WalletPageExit from "./WalletPageExit.vue";
 
-const props = defineProps<{ address?: string; isPopup: boolean }>();
+const props = defineProps<{ address?: string }>();
 const emit = defineEmits<{ linked: [link: WalletLink] }>();
 
 const refreshUserWallet = useRefreshUserWallet();

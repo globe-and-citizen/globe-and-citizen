@@ -10,6 +10,7 @@ import {
   matchLinkedWallet,
   notifyOpener,
   parseAllowedOrigins,
+  parseReturnPath,
   parseWalletPageRequest,
   walletLinkedMessage,
   walletUnlinkedMessage,
@@ -344,6 +345,26 @@ describe("parseWalletPageRequest", () => {
     expect(parseWalletPageRequest({ address: "0x123" })).toEqual({
       mode: "invalid",
     });
+  });
+});
+
+describe("parseReturnPath", () => {
+  it("returns to the in-app path the user came from", () => {
+    expect(parseReturnPath("/predictions?tab=open")).toBe(
+      "/predictions?tab=open",
+    );
+  });
+
+  it("falls back to the profile settings without a path", () => {
+    expect(parseReturnPath(undefined)).toBe("/profile/profile-settings");
+  });
+
+  it.each([
+    "https://evil.example.com",
+    "//evil.example.com",
+    "/\\evil.example.com",
+  ])("never leaves the app for %s", (returnTo) => {
+    expect(parseReturnPath(returnTo)).toBe("/profile/profile-settings");
   });
 });
 

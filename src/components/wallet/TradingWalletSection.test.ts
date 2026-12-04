@@ -1,5 +1,9 @@
 // @vitest-environment happy-dom
-import { RouterLinkStub, enableAutoUnmount, flushPromises } from "@vue/test-utils";
+import {
+  RouterLinkStub,
+  enableAutoUnmount,
+  flushPromises,
+} from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getUserWallet, unlinkWallet } from "@/api/wallet";
 import TradingWalletSection from "./TradingWalletSection.vue";
@@ -50,7 +54,7 @@ describe("TradingWalletSection", () => {
 
     expect(wrapper.find('[data-test="no-wallet"]').exists()).toBe(true);
     expect(wrapper.findComponent(RouterLinkStub).props("to")).toBe(
-      "/link-wallet",
+      "/link-wallet?returnTo=%2Fprofile%2Fprofile-settings",
     );
   });
 

@@ -50,7 +50,7 @@
       <p class="text-sm" data-test="no-wallet">
         No wallet is linked to your account.
       </p>
-      <Button size="small" title="Link a wallet" :url="LINK_WALLET_PATH" />
+      <Button size="small" title="Link a wallet" :url="LINK_WALLET_URL" />
     </div>
 
     <Dialog :open="isConfirmOpen" @update:open="isConfirmOpen = $event">
@@ -104,11 +104,16 @@ import {
   useUnlinkWalletMutation,
   useUserWalletQuery,
 } from "@/queries/wallet.queries";
-import { describeWalletApiError, shortenAddress } from "@/utils/walletLink";
+import {
+  PROFILE_SETTINGS_PATH,
+  describeWalletApiError,
+  shortenAddress,
+} from "@/utils/walletLink";
 
 const props = defineProps<{ userId: number }>();
 
-const LINK_WALLET_PATH = "/link-wallet";
+/** After linking, the page comes back here. */
+const LINK_WALLET_URL = `/link-wallet?returnTo=${encodeURIComponent(PROFILE_SETTINGS_PATH)}`;
 
 const isConfirmOpen = ref(false);
 const { copy, copied } = useClipboard();

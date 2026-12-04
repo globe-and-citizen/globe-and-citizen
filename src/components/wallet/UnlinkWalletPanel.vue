@@ -24,7 +24,6 @@
             : "This wallet is already unlinked from your Globe & Citizen account."
         }}
       </p>
-      <WalletPageExit :is-popup="isPopup" />
     </div>
 
     <p
@@ -76,12 +75,10 @@ import {
 } from "@/queries/wallet.queries";
 import { describeWalletApiError, matchLinkedWallet } from "@/utils/walletLink";
 import WalletAccountDetails from "./WalletAccountDetails.vue";
-import WalletPageExit from "./WalletPageExit.vue";
 
 const props = defineProps<{
   address: string;
   userId: number;
-  isPopup: boolean;
 }>();
 const emit = defineEmits<{ unlinked: [address: string] }>();
 

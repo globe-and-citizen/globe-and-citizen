@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { RouterLinkStub, enableAutoUnmount, flushPromises } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { linkWallet, requestWalletChallenge } from "@/api/wallet";
 import LinkWalletPanel from "./LinkWalletPanel.vue";
@@ -22,12 +22,12 @@ describe("LinkWalletPanel without an address", () => {
     vi.unstubAllGlobals();
   });
 
-  it("links the wallet's active account and leads back to the profile", async () => {
+  it("links the wallet's active account and reports the link", async () => {
     vi.stubGlobal("ethereum", {
       request: async ({ method }: { method: string }) =>
         method === "eth_requestAccounts" ? [WALLET] : "0xsignature",
     });
-    const wrapper = mountSignedIn(LinkWalletPanel, { isPopup: false });
+    const wrapper = mountSignedIn(LinkWalletPanel);
 
     await wrapper.find("button").trigger("click");
     await flushPromises();
@@ -38,9 +38,6 @@ describe("LinkWalletPanel without an address", () => {
       LINK.wallet_address,
     );
     expect(wrapper.find('[data-test="success"]').exists()).toBe(true);
-    expect(wrapper.findComponent(RouterLinkStub).props("to")).toBe(
-      "/profile/profile-settings",
-    );
     expect(wrapper.emitted("linked")).toEqual([[LINK]]);
   });
 });
