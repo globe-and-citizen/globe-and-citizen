@@ -19,6 +19,7 @@ A signed-in Globe & Citizen journalist can link the Ethereum wallet they trade w
 - When Trader_GNC passes an `address`, the wallet must be connected to that exact address. Any other active account is refused before a challenge is requested. Without an `address`, the page links the wallet's active account.
 - The page signs the server's `message` byte for byte with `personal_sign` (UTF-8, hex-encoded) and never rebuilds it.
 - A result is posted only to `window.opener`, and only when the `origin` parameter is in `VITE_WALLET_LINK_ALLOWED_ORIGINS`. Otherwise nothing is posted and the page shows its success message. Linking and unlinking share this rule.
+- The page never closes its own window (`window.close()`): the app that opened the popup closes it once it gets the message, so nothing but that popup can close.
 - Unlinking needs no signature: the signed-in G&C account removes its own link. Before offering it, the page checks that the account's linked wallet is the requested `address`, so a stale Trader_GNC session cannot remove another wallet.
 
 ## Usage
@@ -50,7 +51,7 @@ When the user is not signed in, the page sends them to `/sign-in` and back.
 
 #### Linking
 
-The user presses **Link this wallet**; the page connects the wallet (`eth_requestAccounts`), requests the challenge, asks the wallet to sign it and sends the signature. On success, if the page has an opener and an allowed `origin`, it posts this message; a popup then closes itself, so the user is back where they were in the opening app:
+The user presses **Link this wallet**; the page connects the wallet (`eth_requestAccounts`), requests the challenge, asks the wallet to sign it and sends the signature. On success, if the page has an opener and an allowed `origin`, it posts this message, and the opening app closes the popup, so the user is back where they were in it:
 
 ```ts
 window.opener.postMessage(
@@ -72,7 +73,7 @@ The page shows the signed-in account and `address`, then reads the account's wal
 - Linked to another wallet: the page says so and offers nothing; no message is posted.
 - No wallet (`404`): the page says the wallet is already unlinked and posts the message below anyway.
 
-After a successful unlink, or when the wallet was already unlinked, the page posts this message once, if it has an opener and an allowed `origin`, and a popup then closes itself:
+After a successful unlink, or when the wallet was already unlinked, the page posts this message once, if it has an opener and an allowed `origin`, and the opening app closes the popup:
 
 ```ts
 window.opener.postMessage(

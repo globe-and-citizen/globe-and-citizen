@@ -12,6 +12,12 @@ import {
 import { useAuthStore } from "@/store/authStore";
 import LinkWalletView from "./LinkWalletView.vue";
 
+const TRADER_ORIGIN = vi.hoisted(() => {
+  const origin = "http://localhost:5173";
+  vi.stubEnv("VITE_WALLET_LINK_ALLOWED_ORIGINS", origin);
+  return origin;
+});
+
 const { LinkWalletPanel, UnlinkWalletPanel, EmptyPage } = vi.hoisted(() => {
   const empty = (emits: string[] = []) => ({ emits, render: () => null });
   return {
@@ -61,29 +67,39 @@ describe("LinkWalletView", () => {
     vi.restoreAllMocks();
   });
 
-  it("closes the popup once the wallet is linked", async () => {
-    vi.stubGlobal("opener", { postMessage: vi.fn() });
+  it("tells Trader the wallet is linked and leaves the popup to it", async () => {
+    const opener = { postMessage: vi.fn() };
+    vi.stubGlobal("opener", opener);
     const { wrapper, router } = await mountView(
-      `/link-wallet?address=${WALLET}`,
+      `/link-wallet?address=${WALLET}&origin=${TRADER_ORIGIN}`,
     );
 
     wrapper.findComponent(LinkWalletPanel).vm.$emit("linked", LINK);
     await flushPromises();
 
-    expect(window.close).toHaveBeenCalledOnce();
+    expect(opener.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "gnc:wallet-linked" }),
+      TRADER_ORIGIN,
+    );
+    expect(window.close).not.toHaveBeenCalled();
     expect(router.currentRoute.value.path).toBe("/link-wallet");
   });
 
-  it("closes the popup once the wallet is unlinked", async () => {
-    vi.stubGlobal("opener", { postMessage: vi.fn() });
+  it("tells Trader the wallet is unlinked and leaves the popup to it", async () => {
+    const opener = { postMessage: vi.fn() };
+    vi.stubGlobal("opener", opener);
     const { wrapper } = await mountView(
-      `/link-wallet?address=${WALLET}&action=unlink`,
+      `/link-wallet?address=${WALLET}&action=unlink&origin=${TRADER_ORIGIN}`,
     );
 
     wrapper.findComponent(UnlinkWalletPanel).vm.$emit("unlinked", WALLET);
     await flushPromises();
 
-    expect(window.close).toHaveBeenCalledOnce();
+    expect(opener.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "gnc:wallet-unlinked" }),
+      TRADER_ORIGIN,
+    );
+    expect(window.close).not.toHaveBeenCalled();
   });
 
   it("goes back where the user was once the wallet is linked", async () => {

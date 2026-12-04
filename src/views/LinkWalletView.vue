@@ -87,12 +87,13 @@ function notifyTrader(message: WalletOpenerMessage) {
   });
 }
 
-/** Once done, a popup closes onto the app that opened it; a page goes back where the user was. */
+/**
+ * Once done, a page goes back where the user was. A popup is left to the app
+ * that opened it, which closes it on the message: a page never closes a window
+ * itself, which could take the user's browser down with it.
+ */
 function leavePage(successMessage: string) {
-  if (isPopup) {
-    window.close();
-    return;
-  }
+  if (isPopup) return;
   toast(successMessage, { type: "success" });
   void router.replace(parseReturnPath(route.query.returnTo));
 }
