@@ -36,6 +36,7 @@ export class WalletLinkError extends Error {
 }
 
 export const WALLET_LINKED_MESSAGE_TYPE = "gnc:wallet-linked";
+export const WALLET_UNLINKED_MESSAGE_TYPE = "gnc:wallet-unlinked";
 
 export type WalletLinkedMessage = {
   type: typeof WALLET_LINKED_MESSAGE_TYPE;
@@ -44,12 +45,21 @@ export type WalletLinkedMessage = {
   username: string;
 };
 
+export type WalletUnlinkedMessage = {
+  type: typeof WALLET_UNLINKED_MESSAGE_TYPE;
+  walletAddress: string;
+};
+
 /** A message posted to the window that opened the page (Trader_GNC). */
-export type WalletOpenerMessage = WalletLinkedMessage;
+export type WalletOpenerMessage = WalletLinkedMessage | WalletUnlinkedMessage;
+
+/** How an account's linked wallet compares with a requested address. */
+export type LinkedWalletMatch = "none" | "same" | "other";
 
 /** What the `/link-wallet` page was asked to do, from its query. */
 export type WalletPageRequest =
   | { mode: "link"; address?: string }
+  | { mode: "unlink"; address: string }
   | { mode: "invalid" };
 
 export const NETWORK_ERROR_MESSAGE =
@@ -59,19 +69,24 @@ const WALLET_ADDRESS_PATTERN = /^0x[0-9a-fA-F]{40}$/;
 const USER_REJECTED_REQUEST_CODE = 4001;
 const HTTP_CONFLICT = 409;
 const EXPIRED_CHALLENGE_PATTERN = /expired|already used/i;
+const UNLINK_ACTION = "unlink";
 
 /**
- * Reads the page query: the page links `address`, or the wallet's
- * active account when no address is given.
+ * Reads the page query: `action=unlink` asks to unlink `address`;
+ * otherwise the page links `address`, or the wallet's active account
+ * when no address is given.
  */
 export function parseWalletPageRequest({
   address,
+  action,
 }: {
   address?: unknown;
+  action?: unknown;
 }): WalletPageRequest {
-  if (address === undefined) return { mode: "link" };
+  const isUnlink = action === UNLINK_ACTION;
+  if (address === undefined && !isUnlink) return { mode: "link" };
   if (!isWalletAddress(address)) return { mode: "invalid" };
-  return { mode: "link", address };
+  return { mode: isUnlink ? "unlink" : "link", address };
 }
 
 export function isWalletAddress(value: unknown): value is string {
@@ -80,6 +95,14 @@ export function isWalletAddress(value: unknown): value is string {
 
 export function isSameAddress(first: string, second: string): boolean {
   return first.toLowerCase() === second.toLowerCase();
+}
+
+export function matchLinkedWallet(
+  linkedWallet: WalletLink | null,
+  address: string,
+): LinkedWalletMatch {
+  if (!linkedWallet) return "none";
+  return isSameAddress(linkedWallet.wallet_address, address) ? "same" : "other";
 }
 
 /**
@@ -188,12 +211,27 @@ function toApiError(error: unknown): WalletLinkError {
   return new WalletLinkError("refused", error.message);
 }
 
+/** A user-facing message for a failed wallet API call. */
+export function describeWalletApiError(error: unknown): string {
+  if (error instanceof WalletApiError) {
+    return `Globe & Citizen refused the request (${error.message}). Try again.`;
+  }
+  return NETWORK_ERROR_MESSAGE;
+}
+
 export function walletLinkedMessage(link: WalletLink): WalletLinkedMessage {
   return {
     type: WALLET_LINKED_MESSAGE_TYPE,
     walletAddress: link.wallet_address,
     userId: link.user_id,
     username: link.username,
+  };
+}
+
+export function walletUnlinkedMessage(address: string): WalletUnlinkedMessage {
+  return {
+    type: WALLET_UNLINKED_MESSAGE_TYPE,
+    walletAddress: address.toLowerCase(),
   };
 }
 

@@ -5,7 +5,7 @@
     >
       <component :is="logo" class="mb-6" />
       <h1 class="mb-2 text-xl font-bold text-secondary-black sm:text-2xl">
-        Link your wallet
+        {{ request.mode === "unlink" ? "Unlink your wallet" : "Link your wallet" }}
       </h1>
 
       <p
@@ -17,12 +17,21 @@
         sent you here.
       </p>
 
-      <LinkWalletPanel
-        v-else
-        :address="request.address"
-        :is-popup="isPopup"
-        @linked="onLinked"
-      />
+      <template v-else-if="user">
+        <UnlinkWalletPanel
+          v-if="request.mode === 'unlink'"
+          :address="request.address"
+          :user-id="user.id"
+          :is-popup="isPopup"
+          @unlinked="onUnlinked"
+        />
+        <LinkWalletPanel
+          v-else
+          :address="request.address"
+          :is-popup="isPopup"
+          @linked="onLinked"
+        />
+      </template>
     </section>
   </main>
 </template>
@@ -32,13 +41,16 @@ import { computed } from "vue";
 import { useRoute } from "vue-router";
 import logo from "@/assets/logo.svg";
 import LinkWalletPanel from "@/components/wallet/LinkWalletPanel.vue";
+import UnlinkWalletPanel from "@/components/wallet/UnlinkWalletPanel.vue";
 import type { WalletLink } from "@/models/Wallet";
+import { useAuthStore } from "@/store/authStore";
 import {
   type WalletOpenerMessage,
   notifyOpener,
   parseAllowedOrigins,
   parseWalletPageRequest,
   walletLinkedMessage,
+  walletUnlinkedMessage,
 } from "@/utils/walletLink";
 
 const ALLOWED_OPENER_ORIGINS = parseAllowedOrigins(
@@ -46,7 +58,9 @@ const ALLOWED_OPENER_ORIGINS = parseAllowedOrigins(
 );
 
 const route = useRoute();
+const authStore = useAuthStore();
 
+const user = computed(() => authStore.user);
 const request = computed(() => parseWalletPageRequest(route.query));
 const isPopup = Boolean(window.opener);
 
@@ -57,6 +71,10 @@ const openerOrigin = computed(() => {
 
 function onLinked(link: WalletLink) {
   if (notifyTrader(walletLinkedMessage(link))) window.close();
+}
+
+function onUnlinked(address: string) {
+  notifyTrader(walletUnlinkedMessage(address));
 }
 
 function notifyTrader(message: WalletOpenerMessage): boolean {

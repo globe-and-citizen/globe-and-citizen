@@ -5,11 +5,14 @@ import {
   type WalletLinkApi,
   WalletLinkError,
   WALLET_LINKED_MESSAGE_TYPE,
+  WALLET_UNLINKED_MESSAGE_TYPE,
   linkInjectedWallet,
+  matchLinkedWallet,
   notifyOpener,
   parseAllowedOrigins,
   parseWalletPageRequest,
   walletLinkedMessage,
+  walletUnlinkedMessage,
 } from "./walletLink";
 
 const WALLET = "0xF39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
@@ -274,6 +277,45 @@ describe("notifyOpener", () => {
   });
 });
 
+describe("walletUnlinkedMessage", () => {
+  it("carries the unlinked wallet in lowercase", () => {
+    expect(walletUnlinkedMessage(WALLET)).toEqual({
+      type: WALLET_UNLINKED_MESSAGE_TYPE,
+      walletAddress: WALLET.toLowerCase(),
+    });
+  });
+});
+
+describe("notifyOpener with an unlink message", () => {
+  it("posts the unlink to an allowed opener origin", () => {
+    const opener = { postMessage: vi.fn() };
+    const message = walletUnlinkedMessage(WALLET);
+
+    notifyOpener({
+      opener,
+      origin: TRADER_ORIGIN,
+      allowedOrigins: [TRADER_ORIGIN],
+      message,
+    });
+
+    expect(opener.postMessage).toHaveBeenCalledWith(message, TRADER_ORIGIN);
+  });
+
+  it("does not post the unlink to an origin outside the allowlist", () => {
+    const opener = { postMessage: vi.fn() };
+
+    const hasNotified = notifyOpener({
+      opener,
+      origin: "https://evil.example.com",
+      allowedOrigins: [TRADER_ORIGIN],
+      message: walletUnlinkedMessage(WALLET),
+    });
+
+    expect(hasNotified).toBe(false);
+    expect(opener.postMessage).not.toHaveBeenCalled();
+  });
+});
+
 describe("parseWalletPageRequest", () => {
   it("links the wallet's active account when the query has no address", () => {
     expect(parseWalletPageRequest({})).toEqual({ mode: "link" });
@@ -286,10 +328,36 @@ describe("parseWalletPageRequest", () => {
     });
   });
 
+  it("unlinks the requested address with action=unlink", () => {
+    expect(
+      parseWalletPageRequest({ address: WALLET, action: "unlink" }),
+    ).toEqual({ mode: "unlink", address: WALLET });
+  });
+
+  it("rejects an unlink request without an address", () => {
+    expect(parseWalletPageRequest({ action: "unlink" })).toEqual({
+      mode: "invalid",
+    });
+  });
+
   it("rejects a malformed address", () => {
     expect(parseWalletPageRequest({ address: "0x123" })).toEqual({
       mode: "invalid",
     });
+  });
+});
+
+describe("matchLinkedWallet", () => {
+  it("finds no wallet when the account has none", () => {
+    expect(matchLinkedWallet(null, WALLET)).toBe("none");
+  });
+
+  it("matches the linked wallet whatever its letter case", () => {
+    expect(matchLinkedWallet(LINK, WALLET)).toBe("same");
+  });
+
+  it("tells apart another linked wallet", () => {
+    expect(matchLinkedWallet(LINK, OTHER_WALLET)).toBe("other");
   });
 });
 

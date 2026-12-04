@@ -23,3 +23,4 @@ export const POST_SENTENCE_REACTION_URL = "/post-annotation";
 
 // Wallet linking
 export const MY_WALLET_URL = "/users/me/wallet";
+export const USERS_BY_ID_URL = "/users/by-id";
