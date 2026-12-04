@@ -32,6 +32,23 @@
           @linked="returnWith('linked')"
         />
       </template>
+
+      <a
+        v-if="returnTarget.kind === 'external'"
+        :href="returnTarget.url"
+        :class="CANCEL_CLASS"
+        data-test="cancel"
+      >
+        Cancel
+      </a>
+      <RouterLink
+        v-else
+        :to="returnTarget.path"
+        :class="CANCEL_CLASS"
+        data-test="cancel"
+      >
+        Cancel
+      </RouterLink>
     </section>
   </main>
 </template>
@@ -60,6 +77,9 @@ const SUCCESS_MESSAGES: Record<WalletLinkResult, string> = {
   linked: "Your wallet is now linked to your Globe & Citizen account.",
   unlinked: "Your wallet is no longer linked to your Globe & Citizen account.",
 };
+
+const CANCEL_CLASS =
+  "mt-4 block text-center text-sm text-black-100 underline hover:text-secondary-black";
 
 const route = useRoute();
 const router = useRouter();

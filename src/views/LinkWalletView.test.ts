@@ -123,4 +123,34 @@ describe("LinkWalletView", () => {
     );
     expect(window.location.assign).not.toHaveBeenCalled();
   });
+
+  it("cancels back to Trader without a result", async () => {
+    const { wrapper } = await mountView(
+      `/link-wallet?address=${WALLET}&action=unlink&returnTo=${TRADER_RETURN_PARAM}`,
+    );
+
+    expect(wrapper.get('[data-test="cancel"]').attributes("href")).toBe(
+      TRADER_RETURN_URL,
+    );
+  });
+
+  it("cancels back to the in-app page", async () => {
+    const { wrapper } = await mountView(
+      "/link-wallet?returnTo=%2Fprofile%2Fprofile-settings",
+    );
+
+    expect(wrapper.get('[data-test="cancel"]').attributes("href")).toBe(
+      "/profile/profile-settings",
+    );
+  });
+
+  it("offers to cancel a link without a valid address", async () => {
+    const { wrapper } = await mountView(
+      `/link-wallet?address=0x123&returnTo=${TRADER_RETURN_PARAM}`,
+    );
+
+    expect(wrapper.get('[data-test="cancel"]').attributes("href")).toBe(
+      TRADER_RETURN_URL,
+    );
+  });
 });
