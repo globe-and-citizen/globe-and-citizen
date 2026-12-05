@@ -31,6 +31,8 @@ export type PostPrediction = {
   token_id: string;
   image?: string;
   tags?: string[];
+  /** The chance (0 to 1) the author gave the outcome when publishing; absent on older posts. */
+  probability?: number;
 };
 
 export type Post = {

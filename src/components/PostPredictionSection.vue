@@ -37,6 +37,9 @@
           >
             {{ prediction.outcome }}
           </span>
+          <template v-if="prediction.probability !== undefined">
+            · {{ formatProbability(prediction.probability) }} likely
+          </template>
         </p>
         <a
           :href="prediction.url"
@@ -62,6 +65,7 @@
 import type { PostPrediction } from "@/models/Posts";
 import { Button } from "@/components/ui/button";
 import PolymarketPriceChart from "@/components/Charts/PolymarketPriceChart.vue";
+import { formatProbability } from "@/utils/predictionProbability";
 
 withDefaults(
   defineProps<{

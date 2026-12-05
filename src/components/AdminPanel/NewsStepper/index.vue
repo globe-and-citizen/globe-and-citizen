@@ -127,6 +127,30 @@
           <p v-if="errors.predictionUrl" class="text-sm text-destructive">
             {{ errors.predictionUrl }}
           </p>
+
+          <FormField
+            v-if="predictionSelection"
+            v-slot="{ componentField }"
+            name="predictionProbability"
+          >
+            <FormItem class="max-w-xs">
+              <FormLabel>
+                Your probability for {{ predictionSelection.outcome }} (%)
+              </FormLabel>
+              <FormControl>
+                <Input
+                  v-bind="componentField"
+                  inputmode="decimal"
+                  placeholder="e.g. 65"
+                />
+              </FormControl>
+              <p class="text-xs text-muted-foreground">
+                How likely you think this outcome is, from 0 to 100. GC Trader
+                scores your prediction with it once the market resolves.
+              </p>
+              <FormMessage />
+            </FormItem>
+          </FormField>
         </section>
 
         <!-- Hedge -->
@@ -489,6 +513,7 @@ import {
   FormMessage,
 } from "../../../components/ui/form";
 import { Input } from "../../../components/ui/input";
+import { probabilityFromPercent } from "@/utils/predictionProbability";
 import { Textarea } from "../../../components/ui/textarea";
 import TipTap from "@/components/Editor/TipTap.vue";
 import PolymarketPriceChart from "@/components/Charts/PolymarketPriceChart.vue";
@@ -517,6 +542,7 @@ const initialValues = {
   predictionMarketQuestion: "",
   predictionOutcome: "Yes" as "Yes" | "No",
   predictionTokenId: "",
+  predictionProbability: "",
   hedgeUrl: "",
   hedgeEventTitle: "",
   hedgeMarketId: "",
@@ -598,6 +624,7 @@ function clearPrediction() {
   setFieldValue("predictionMarketQuestion", "");
   setFieldValue("predictionOutcome", "Yes");
   setFieldValue("predictionTokenId", "");
+  setFieldValue("predictionProbability", "");
   setFieldValue("polymarketImage", "");
   usePolymarketImage.value = false;
 }
@@ -763,6 +790,9 @@ async function onSubmit() {
 
   // Source URL = prediction market URL
   const sourceUrl = prediction.url;
+  const probability = probabilityFromPercent(
+    (v.predictionProbability as string) ?? "",
+  );
 
   const finalData = {
     title,
@@ -785,6 +815,7 @@ async function onSubmit() {
       token_id: prediction.tokenId,
       image: prediction.image,
       tags: prediction.tags,
+      ...(probability !== undefined && { probability }),
     },
     ...(hedge && {
       hedge: {
