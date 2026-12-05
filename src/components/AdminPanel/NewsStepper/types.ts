@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  isProbabilityPercent,
+  PROBABILITY_PERCENT_ERROR,
+} from "@/utils/predictionProbability";
 
 const toPlainText = (value: string) =>
   value
@@ -76,6 +80,9 @@ export const formSchema = [
     predictionMarketQuestion: z.string(),
     predictionOutcome: z.enum(["Yes", "No"]),
     predictionTokenId: z.string(),
+    predictionProbability: z
+      .string()
+      .refine(isProbabilityPercent, PROBABILITY_PERCENT_ERROR),
     hedgeUrl: z.string(),
     hedgeEventTitle: z.string(),
     hedgeMarketId: z.string(),

@@ -394,6 +394,7 @@ import {
   parseNewsWorkflowContent,
 } from "@/utils/newsWorkflowContent";
 import { withoutEmbeddedPrediction } from "@/utils/postPrediction";
+import { withKeptProbability } from "@/utils/predictionProbability";
 
 type EditFormData = EditPostValues & {
   sourceName: string;
@@ -619,7 +620,10 @@ function handleSave() {
   };
 
   if (predictionSelection.value && hedgeSelection.value) {
-    payload.prediction = toPostPrediction(predictionSelection.value);
+    payload.prediction = withKeptProbability(
+      toPostPrediction(predictionSelection.value),
+      props.post?.prediction,
+    );
     payload.hedge = toPostPrediction(hedgeSelection.value);
   }
 
