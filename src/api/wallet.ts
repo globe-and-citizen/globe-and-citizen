@@ -48,11 +48,22 @@ async function readWalletData<T>(response: Response): Promise<T> {
   const payload = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new WalletApiError(
-      response.status,
-      payload.error ?? response.statusText,
-    );
+    throw new WalletApiError(response.status, errorMessage(payload, response));
   }
 
   return payload.data as T;
+}
+
+/**
+ * The API's reason for a failed call. Error helpers send it as `error`; the
+ * auth middleware sends its 401 reasons (such as "Invalid or expired token")
+ * as a string `data`.
+ */
+function errorMessage(
+  payload: { error?: string; data?: unknown },
+  response: Response,
+): string {
+  if (payload.error) return payload.error;
+  if (typeof payload.data === "string") return payload.data;
+  return response.statusText;
 }
