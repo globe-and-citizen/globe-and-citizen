@@ -9,7 +9,7 @@ The article workflow persists a Polymarket Prediction and an optional Hedge sele
 - Requires a Prediction market selection and allows the Hedge to be omitted for solo-bet articles.
 - Uses the shared market picker for event search, URL loading, market selection, and Yes/No outcomes.
 - Persists market URLs, identifiers, questions, outcomes, token IDs, images, and normalized tag labels.
-- Asks, once a Prediction market is picked, for the author's probability of the chosen outcome as an optional percentage (0 to 100, decimals allowed), stored as `prediction.probability` from 0 to 1. GC Trader reads it as p_pub to score the prediction. The published article shows it next to the position ("Yes · 65% likely"), and Edit Post keeps it while the Prediction market and outcome stay the same.
+- Does not ask the author for a probability: GC Trader scores every Prediction as a certain call (100%) on the chosen outcome.
 - Allows either Prediction or Hedge to be replaced from Edit Post.
 - Shows responsive light-theme price-history charts automatically during creation and beside published Prediction and Hedge details.
 - Routes chart data through the G&C backend and Layer8-aware fetch path; the SPA never calls Polymarket directly.
@@ -35,7 +35,6 @@ Create or edit an article and select a Prediction market. Add a Hedge market whe
 - Price-history availability depends on the backend proxy and upstream Polymarket service.
 - The workflow supports one required Prediction market and up to one optional Hedge market per article.
 - Cover image uploads are limited to 2 MB.
-- Articles published before the probability field have none; Edit Post does not ask for one.
 - Legacy articles without workflow headings may require missing analysis sections before saving.
 
 ## Future Improvements
