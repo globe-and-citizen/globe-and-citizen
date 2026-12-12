@@ -55,7 +55,7 @@
             v-model="marketUrlA"
             :disabled="isLoading"
             placeholder="https://polymarket.com/event/..."
-            class="input input-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border focus:ring-primary/20 px-2"
+            class="input input-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border focus:ring-primary/20 px-3"
             @input="handleInputMarketUrlA"
           />
         </div>
@@ -69,7 +69,7 @@
           <select
             v-model="marketA"
             :disabled="isLoading"
-            class="select select-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border focus:ring-primary/20 px-2"
+            class="select select-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border focus:ring-primary/20 px-3"
           >
             <option v-for="market in marketsA" :key="market.id" :value="market">
               {{ market.question }}
@@ -86,7 +86,7 @@
           <select
             v-model="tokenIdA"
             :disabled="isLoading"
-            class="select select-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border focus:ring-primary/20 px-2"
+            class="select select-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border focus:ring-primary/20 px-3"
           >
             <option
               v-for="outcome in outcomesA"
@@ -122,7 +122,7 @@
             v-model="marketUrlB"
             :disabled="isLoading"
             placeholder="https://polymarket.com/event/..."
-            class="input input-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border focus:ring-primary/20 px-2"
+            class="input input-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border focus:ring-primary/20 px-3"
             @input="handleInputMarketUrlB"
           />
         </div>
@@ -136,7 +136,7 @@
           <select
             v-model="marketB"
             :disabled="isLoading"
-            class="select select-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border focus:ring-primary/20 px-2"
+            class="select select-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border focus:ring-primary/20 px-3"
           >
             <option v-for="market in marketsB" :key="market.id" :value="market">
               {{ market.question }}
@@ -153,7 +153,7 @@
           <select
             v-model="tokenIdB"
             :disabled="isLoading"
-            class="select select-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border focus:ring-primary/20 px-2"
+            class="select select-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border focus:ring-primary/20 px-3"
           >
             <option
               v-for="outcome in outcomesB"
@@ -168,74 +168,97 @@
     </div>
 
     <div class="grid gap-4 sm:grid-cols-4">
-      <div class="field-group flex flex-col gap-1.5">
+      <div
+        class="field-group flex flex-col gap-1.5 transition-opacity"
+        :class="{'opacity-50': !isCustomWindow}"
+      >
         <label
-          class="field-label text-[11px] font-semibold uppercase tracking-wide text-base-content/65"
+          class="field-label inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/65"
         >
           Begin date
+          <FieldHelp label="Begin date">
+            First day of price history to fetch (included). Used only when Time window is "Custom dates".
+          </FieldHelp>
         </label>
         <input
           v-model="startDate"
-          :disabled="isLoading"
+          :disabled="isLoading || !isCustomWindow"
+          :aria-disabled="!isCustomWindow"
           type="date"
-          class="input input-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border px-2"
+          class="input input-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border px-3 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-60"
         />
       </div>
 
-      <div class="field-group flex flex-col gap-1.5">
+      <div
+        class="field-group flex flex-col gap-1.5 transition-opacity"
+        :class="{'opacity-50': !isCustomWindow}"
+      >
         <label
-          class="field-label text-[11px] font-semibold uppercase tracking-wide text-base-content/65"
+          class="field-label inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/65"
         >
           End date
+          <FieldHelp label="End date">
+            Last day of price history to fetch (included). Long ranges are fetched in 15-day pieces, so they can take a few seconds.
+          </FieldHelp>
         </label>
         <input
           v-model="endDate"
-          :disabled="isLoading"
+          :disabled="isLoading || !isCustomWindow"
+          :aria-disabled="!isCustomWindow"
           type="date"
-          class="input input-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border px-2"
+          class="input input-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border px-3 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-60"
         />
       </div>
 
       <div class="field-group flex flex-col gap-1.5">
         <label
-          class="field-label text-[11px] font-semibold uppercase tracking-wide text-base-content/65"
+          class="field-label inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/65"
         >
-          Interval
+          Time window
+          <FieldHelp label="Time window">
+            "Custom dates" uses the begin and end dates. The other options fetch a period that ends now; "Market lifetime" goes back to when the market opened.
+          </FieldHelp>
         </label>
         <select
-          v-model="interval"
+          v-model="windowValue"
           :disabled="isLoading"
-          class="select select-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border focus:ring-primary/20 px-2"
+          class="select select-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border focus:ring-primary/20 px-3"
         >
           <option
-            v-for="opt in allowedIntervals"
-            :key="opt"
-            :value="opt"
+            v-for="opt in windowOptions"
+            :key="opt.value"
+            :value="opt.value"
           >
-            {{ opt }}
+            {{ opt.label }}
           </option>
         </select>
-        <p class="text-xs text-muted-foreground mt-1">
-          Time interval for data aggregation.
-        </p>
       </div>
 
       <div class="field-group flex flex-col gap-1.5">
         <label
-          class="field-label text-[11px] font-semibold uppercase tracking-wide text-base-content/65"
+          class="field-label inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/65"
         >
-          Fidelity
+          Bucket size
+          <FieldHelp label="Bucket size">
+            How far apart price points are. Smaller buckets show more detail but are kept for less time: 1 minute for 7 days, 5 minutes for 60 days, 30 minutes for 90 days; 3 and 12 hours are kept permanently. Sizes that won't work with the chosen window or dates are greyed out. Auto lets Polymarket choose. Points from the two markets are paired when they fall within one bucket of each other.
+          </FieldHelp>
         </label>
-        <input
-          v-model="fidelity"
+        <select
+          v-model.number="bucketSeconds"
           :disabled="isLoading"
-          type="number"
-          step="1"
-          class="input input-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border px-2"
-        />
-        <p class="text-xs text-muted-foreground mt-1">
-          Accuracy of the data expressed in minutes.
-        </p>
+          class="select select-bordered h-10 w-full rounded-lg border-base-300 bg-base-100 text-sm border focus:ring-primary/20 px-3"
+        >
+          <option
+            v-for="opt in bucketOptions"
+            :key="opt.value"
+            :value="opt.value"
+            :disabled="opt.disabled"
+            :title="opt.reason || undefined"
+            class="disabled:text-base-content/35"
+          >
+            {{ opt.disabled ? `${opt.label} (${opt.reason})` : opt.label }}
+          </option>
+        </select>
       </div>
     </div>
 
@@ -271,8 +294,15 @@ import type {PolymarketEvent, PolymarketMarket} from "@/types";
 import {parseIfString, parsePolymarketUrl} from "@/utils/trading/useTradingUtils.ts";
 import {useMarketData} from "@/queries";
 import {Button} from "@/components/ui/button";
-import type {PolymarketGammaSearchEvent, SelectMarketOption} from "@/api/polymarket.ts";
+import {
+  POLYMARKET_BUCKET_SECONDS,
+  POLYMARKET_INTERVAL_BUCKET_FLOOR,
+  type PolymarketGammaSearchEvent,
+  type PolymarketPriceHistoryInterval,
+  type SelectMarketOption,
+} from "@/api/polymarket.ts";
 import SearchDialog from "@/components/HistoricalCorrelation/SearchDialog.vue";
+import FieldHelp from "@/components/HistoricalCorrelation/FieldHelp.vue";
 import {useRoute} from "vue-router";
 
 const route = useRoute();
@@ -281,27 +311,120 @@ const tokenIdA = defineModel<string>("tokenIdA", {default: ""});
 const tokenIdB = defineModel<string>("tokenIdB", {default: ""});
 const startDate = defineModel<string>("startDate", {default: ""});
 const endDate = defineModel<string>("endDate", {default: ""});
-const interval = defineModel<string>("interval", {default: "1m"});
-const allowedIntervals = ["1h", "6h", "1d", "1w", "1m", "all", "max"];
-const fidelity = ref<number>(10);
+type WindowValue = "custom" | PolymarketPriceHistoryInterval;
+const windowValue = defineModel<WindowValue>("window", {default: "custom"});
+// 0 = auto (server picks the grain).
+const bucketSeconds = defineModel<number>("bucketSeconds", {default: 0});
+
+const windowOptions: { value: WindowValue; label: string }[] = [
+  {value: "custom", label: "Custom dates"},
+  {value: "1h", label: "Last hour"},
+  {value: "6h", label: "Last 6 hours"},
+  {value: "1d", label: "Last day"},
+  {value: "1w", label: "Last week"},
+  {value: "1m", label: "Last month"},
+  {value: "max", label: "Market lifetime"},
+];
+const allowedWindows = windowOptions.map((o) => o.value as string);
+
+const BUCKET_LABELS: Record<number, string> = {
+  60: "1 minute",
+  300: "5 minutes",
+  1800: "30 minutes",
+  10800: "3 hours",
+  43200: "12 hours",
+};
+// Retention per grain (Polymarket v2 docs, checked live 2026-12-13): older
+// data at that grain comes back empty. Undefined = kept permanently.
+const BUCKET_RETENTION_DAYS: Record<number, number | undefined> = {
+  60: 7,
+  300: 60,
+  1800: 90,
+};
+// Length of each relative window in seconds; undefined = whole market life.
+const INTERVAL_SECONDS: Partial<Record<PolymarketPriceHistoryInterval, number>> = {
+  "1h": 3600,
+  "6h": 6 * 3600,
+  "1d": 86400,
+  "1w": 7 * 86400,
+  "1m": 30 * 86400,
+};
+// With interval max/all, buckets finer than this only cover the last 30 days.
+const LIFETIME_MIN_BUCKET_SECONDS = 10800;
+// A correlation needs several points; fewer buckets than this in the window is useless.
+const MIN_POINTS = 3;
+const DAY_SECONDS = 86400;
+
+const isCustomWindow = computed(() => windowValue.value === "custom");
+
+type BucketOption = { value: number; label: string; disabled: boolean; reason: string };
+
+/** Why `bucket` can't be used with the selected window or dates ("" = usable). */
+function bucketUnavailableReason(bucket: number): string {
+  if (!isCustomWindow.value) {
+    const iv = windowValue.value as PolymarketPriceHistoryInterval;
+    const floor = POLYMARKET_INTERVAL_BUCKET_FLOOR[iv];
+    if (floor && bucket < floor) return "not allowed for this window";
+    const length = INTERVAL_SECONDS[iv];
+    if (length === undefined) {
+      return bucket < LIFETIME_MIN_BUCKET_SECONDS ? "only covers the last 30 days" : "";
+    }
+    return length / bucket < MIN_POINTS ? "too coarse for this window" : "";
+  }
+
+  const start = new Date(startDate.value).getTime() / 1000;
+  const end = new Date(endDate.value).getTime() / 1000 + DAY_SECONDS; // end date is included
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) return "";
+  if ((end - start) / bucket < MIN_POINTS) return "too coarse for these dates";
+  const retention = BUCKET_RETENTION_DAYS[bucket];
+  if (retention && Date.now() / 1000 - start > retention * DAY_SECONDS) {
+    return `only kept for ${retention} days`;
+  }
+  return "";
+}
+
+const bucketOptions = computed<BucketOption[]>(() => [
+  {value: 0, label: "Auto", disabled: false, reason: ""},
+  ...POLYMARKET_BUCKET_SECONDS.map((v) => {
+    const reason = bucketUnavailableReason(v);
+    return {value: v, label: BUCKET_LABELS[v] ?? `${v}s`, disabled: !!reason, reason};
+  }),
+]);
+
+// Fall back to Auto when the window or dates make the chosen bucket unusable
+// (also covers a bucket restored from a shared link).
+watch([bucketOptions, bucketSeconds], ([opts, current]) => {
+  if (opts.find((o) => o.value === current)?.disabled !== false) {
+    bucketSeconds.value = 0;
+  }
+}, {immediate: true});
+
+// Map a legacy `fidelity` (minutes) URL param to the nearest v2 bucket.
+function nearestBucket(minutes: number): number {
+  const target = minutes * 60;
+  return POLYMARKET_BUCKET_SECONDS.reduce((best, v) =>
+    Math.abs(v - target) < Math.abs(best - target) ? v : best,
+  );
+}
 
 defineProps<{
   isLoading: boolean;
 }>();
 
-const emit = defineEmits(["generate", "update:chartTitle", "update:fidelity"]);
+const emit = defineEmits(["generate", "update:chartTitle"]);
 
 const canGenerate = computed(() => {
   if (
     !marketA.value ||
     !marketB.value ||
     !tokenIdA.value ||
-    !tokenIdB.value ||
-    !startDate.value ||
-    !endDate.value
+    !tokenIdB.value
   ) {
     return false;
   }
+
+  if (!isCustomWindow.value) return true;
+  if (!startDate.value || !endDate.value) return false;
 
   const start = new Date(startDate.value).getTime();
   const end = new Date(endDate.value).getTime();
@@ -317,15 +440,22 @@ function handleGenerate() {
   url.searchParams.set("marketB", marketB.value?.slug ?? "");
   url.searchParams.set("tokenIdB", tokenIdB.value);
 
-  url.searchParams.set("startDate", startDate.value);
-  url.searchParams.set("endDate", endDate.value);
-  url.searchParams.set("interval", interval.value);
-  url.searchParams.set("fidelity", String(fidelity.value));
+  // Dates only matter for "Custom dates"; relative windows end "now".
+  if (isCustomWindow.value) {
+    url.searchParams.set("startDate", startDate.value);
+    url.searchParams.set("endDate", endDate.value);
+  } else {
+    url.searchParams.delete("startDate");
+    url.searchParams.delete("endDate");
+  }
+  url.searchParams.set("window", windowValue.value);
+  url.searchParams.set("bucket", String(bucketSeconds.value));
+  url.searchParams.delete("interval");
+  url.searchParams.delete("fidelity");
 
   window.history.replaceState({}, "", url.toString());
 
-  emit('generate')
-  emit("update:fidelity", fidelity.value);
+  emit("generate");
 }
 
 interface MarketOutcome {
@@ -655,7 +785,9 @@ function restoreFromSavedUrl() {
 
   const savedStartDate = route.query.startDate;
   const savedEndDate = route.query.endDate;
-  const savedInterval = route.query.interval;
+  const savedWindow = route.query.window;
+  const savedBucket = route.query.bucket;
+  // Legacy links (pre v2) carried `fidelity` in minutes.
   const savedFidelity = route.query.fidelity;
 
   // Not a saved correlation URL
@@ -677,18 +809,19 @@ function restoreFromSavedUrl() {
     endDate.value = savedEndDate;
   }
 
-  if (
-    typeof savedInterval === "string" &&
-    allowedIntervals.includes(savedInterval)
-  ) {
-    interval.value = savedInterval;
+  if (typeof savedWindow === "string" && allowedWindows.includes(savedWindow)) {
+    windowValue.value = savedWindow as WindowValue;
   }
 
-  if (typeof savedFidelity === "string") {
+  if (typeof savedBucket === "string") {
+    const parsedBucket = Number(savedBucket);
+    if (parsedBucket === 0 || (POLYMARKET_BUCKET_SECONDS as readonly number[]).includes(parsedBucket)) {
+      bucketSeconds.value = parsedBucket;
+    }
+  } else if (typeof savedFidelity === "string") {
     const parsedFidelity = Number(savedFidelity);
-
-    if (Number.isFinite(parsedFidelity)) {
-      fidelity.value = parsedFidelity;
+    if (Number.isFinite(parsedFidelity) && parsedFidelity > 0) {
+      bucketSeconds.value = nearestBucket(parsedFidelity);
     }
   }
 
@@ -716,7 +849,6 @@ watch([marketA, marketB, tokenIdA, tokenIdB], ([a, b, tokenA, tokenB]) => {
 
     isRestoringFromUrl.value = false;
 
-    emit("update:fidelity", fidelity.value);
     emit("generate");
   },
   {flush: "post"}
@@ -727,3 +859,36 @@ onMounted(() => {
 });
 
 </script>
+
+<style scoped>
+/*
+ * Fields use px-3 (12px) on both sides; the trailing icon of each field is
+ * placed so its visible edge is also 12px from the right border.
+ */
+
+/* Replace the native arrow (which hugs the right edge) with an inset chevron.
+   The chevron path spans x 4–12 of its 16px box, so an 8px offset leaves a
+   12px visible gap. Text stops 36px from the edge to clear it. */
+.select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23737373' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.5rem center;
+  background-size: 1rem 1rem;
+  cursor: pointer;
+}
+
+/* Drop the native calendar icon's extra margin so it sits at the 12px padding edge. */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.select:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+</style>

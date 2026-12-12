@@ -232,55 +232,179 @@ export const getPolymarketPricesHistory = async (params: {
 export type PolymarketPricesHistoriesResponse = {
   history_a: PolymarketPriceHistoryPoint[];
   history_b: PolymarketPriceHistoryPoint[];
+  /** Largest bucket width (seconds) reported by the server, 0 if unknown. */
+  resolution_seconds: number;
 };
 
+/**
+ * Bucket widths (seconds) named by Polymarket's `GET /v2/prices-history` docs.
+ * The API accepts any integer in 60–86400; these are the grain-aligned values.
+ */
+export const POLYMARKET_BUCKET_SECONDS = [60, 300, 1800, 10800, 43200] as const;
+export type PolymarketBucketSeconds = (typeof POLYMARKET_BUCKET_SECONDS)[number];
+
+/** `bucket_seconds` range accepted by the API. */
+export const POLYMARKET_MIN_BUCKET_SECONDS = 60;
+export const POLYMARKET_MAX_BUCKET_SECONDS = 86400;
+
+/** Relative windows accepted by `interval` (case-sensitive). */
+export const POLYMARKET_INTERVALS: readonly PolymarketPriceHistoryInterval[] = [
+  "max",
+  "all",
+  "1m",
+  "1w",
+  "1d",
+  "6h",
+  "1h",
+];
+
+/** Explicit `start`/`end` windows are capped at 15 days per request. */
+export const POLYMARKET_MAX_RANGE_SECONDS = 15 * 24 * 60 * 60;
+
+/** Smallest explicit `bucket_seconds` the API accepts per relative interval. */
+export const POLYMARKET_INTERVAL_BUCKET_FLOOR: Partial<
+  Record<PolymarketPriceHistoryInterval, number>
+> = {
+  max: 600,
+  all: 600,
+  "1m": 600,
+  "1w": 300,
+};
+
+/** A point as `{t, p}` or as Polymarket v2's `{timestamp, price, resolution_seconds}`. */
+type RawPricePoint = {
+  t?: unknown;
+  p?: unknown;
+  timestamp?: unknown;
+  price?: unknown;
+  resolution_seconds?: unknown;
+};
+
+const normalizePricePoints = (
+  raw: unknown,
+): { points: PolymarketPriceHistoryPoint[]; resolution: number } => {
+  const points: PolymarketPriceHistoryPoint[] = [];
+  let resolution = 0;
+  if (!Array.isArray(raw)) return { points, resolution };
+
+  for (const item of raw as RawPricePoint[]) {
+    if (!item || typeof item !== "object") continue;
+    const t = Number(item.t ?? item.timestamp);
+    const p = Number(item.p ?? item.price);
+    if (!Number.isFinite(t) || !Number.isFinite(p)) continue;
+    points.push({ t, p });
+    const res = Number(item.resolution_seconds);
+    if (Number.isFinite(res) && res > resolution) resolution = res;
+  }
+  return { points, resolution };
+};
+
+/**
+ * Fetch price history for two outcome tokens through our backend
+ * (`POST /v1/polymarket/prices-histories`).
+ *
+ * Inputs follow Polymarket's `GET /v2/prices-history`
+ * (https://docs.polymarket.com/api-reference/markets/get-a-tokens-price-history):
+ * - exactly one window form: `interval` (1h, 6h, 1d, 1w, 1m, all, max), or
+ *   `start` (inclusive, epoch seconds) with an optional `end` (exclusive);
+ * - an explicit window spans at most 15 days (callers chunk longer ranges);
+ *   `start` alone means "until now", so it may be at most 15 days ago;
+ * - a 0 bound is invalid;
+ * - `bucket_seconds` is an integer in 60–86400, at least 600 for
+ *   `max`/`all`/`1m` and 300 for `1w`; omitted, the server picks the grain.
+ */
 export const getPolymarketPricesHistories = async (params: {
   market_a: string;
   market_b: string;
-  startTs: number;
-  endTs: number;
-  interval: string;
-  fidelity: number;
+  start?: number;
+  end?: number;
+  interval?: PolymarketPriceHistoryInterval;
+  bucketSeconds?: number;
+  signal?: AbortSignal;
 }): Promise<PolymarketPricesHistoriesResponse> => {
-  const { market_a, market_b, startTs, endTs, interval, fidelity } = params;
-  if (!market_a?.trim() || !market_b?.trim()) {
+  const { start, end, interval, bucketSeconds, signal } = params;
+  const market_a = params.market_a?.trim();
+  const market_b = params.market_b?.trim();
+  if (!market_a || !market_b) {
     throw new Error("Missing CLOB token id");
   }
 
+  // Validate everything before the request, so the upstream API never sees a
+  // value it would reject with 400 invalid_request.
+  const body: Record<string, string | number> = { market_a, market_b };
+
+  if (interval !== undefined) {
+    if (!POLYMARKET_INTERVALS.includes(interval)) {
+      throw new Error(`Invalid price history interval: ${String(interval)}`);
+    }
+    if (start !== undefined || end !== undefined) {
+      throw new Error("Use either an interval or a start/end range, not both");
+    }
+    body.interval = interval;
+  } else {
+    if (start === undefined) {
+      throw new Error("Missing price history interval or start time");
+    }
+    // Floor first so the values checked are the values sent (epoch seconds).
+    const startSec = Math.floor(Number(start));
+    if (!Number.isSafeInteger(startSec) || startSec <= 0) {
+      throw new Error("Invalid start timestamp");
+    }
+    // Without `end` the window runs until now.
+    let endSec = Math.floor(Date.now() / 1000);
+    if (end !== undefined) {
+      endSec = Math.floor(Number(end));
+      if (!Number.isSafeInteger(endSec) || endSec <= 0) {
+        throw new Error("Invalid end timestamp");
+      }
+    }
+    if (endSec <= startSec) {
+      throw new Error("Price history end must be after start");
+    }
+    if (endSec - startSec > POLYMARKET_MAX_RANGE_SECONDS) {
+      throw new Error("Price history range cannot exceed 15 days per request");
+    }
+    body.start_ts = startSec;
+    if (end !== undefined) body.end_ts = endSec;
+  }
+
+  if (bucketSeconds !== undefined) {
+    if (
+      !Number.isInteger(bucketSeconds) ||
+      bucketSeconds < POLYMARKET_MIN_BUCKET_SECONDS ||
+      bucketSeconds > POLYMARKET_MAX_BUCKET_SECONDS
+    ) {
+      throw new Error(
+        `bucket_seconds must be an integer between ${POLYMARKET_MIN_BUCKET_SECONDS} and ${POLYMARKET_MAX_BUCKET_SECONDS}`,
+      );
+    }
+    const floor = interval ? POLYMARKET_INTERVAL_BUCKET_FLOOR[interval] : undefined;
+    if (floor && bucketSeconds < floor) {
+      throw new Error(`bucket_seconds must be at least ${floor} for interval ${interval}`);
+    }
+    body.bucket_seconds = bucketSeconds;
+  }
+
   const url = new URL("/v1/polymarket/prices-histories", API_BASE_URL);
-  // url.searchParams.set("market", market);
-
-  if (!Number.isFinite(startTs) || startTs < 0) {
-    throw new Error("Invalid start timestamp");
-  }
-  // url.searchParams.set("startTs", String(Math.floor(startTs)));
-
-  if (!Number.isFinite(endTs) || endTs < 0 || (startTs && endTs < startTs)) {
-    throw new Error("Invalid end timestamp");
-  }
-  // url.searchParams.set("endTs", String(Math.floor(endTs)));
-
   const response = await interceptorFetch(url.toString(), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      market_a: market_a,
-      market_b: market_b,
-      start_ts: startTs,
-      end_ts: endTs,
-      interval: interval,
-      fidelity: fidelity,
-    }),
+    body: JSON.stringify(body),
+    signal,
   });
   if (!response.ok) {
-    const errBody = await response.json().catch(() => null);
-    const errMsg =
-      errBody && typeof errBody === "object" && "error" in errBody
-        ? String((errBody as { error: string }).error)
+    const errBody = (await response.json().catch(() => null)) as {
+      error?: unknown;
+      parameter?: unknown;
+    } | null;
+    const detail =
+      errBody && typeof errBody === "object" && errBody.error
+        ? String(errBody.error)
         : `status ${response.status}`;
-    throw new Error(`Failed to fetch price history: ${errMsg}`);
+    const param = errBody?.parameter ? ` (${String(errBody.parameter)})` : "";
+    throw new Error(`Failed to fetch price history: ${detail}${param}`);
   }
 
   const res = (await response.json()) as unknown;
@@ -288,10 +412,10 @@ export const getPolymarketPricesHistories = async (params: {
   // unwrap data envelope if present
   let payload = res;
   if (payload && typeof payload === "object" && "data" in payload) {
-    payload = payload.data;
+    payload = (payload as { data: unknown }).data;
   }
 
-  let historyMap: Record<string, PolymarketPriceHistoryPoint[]> = {};
+  let historyMap: Record<string, unknown> = {};
   if (
     payload &&
     typeof payload === "object" &&
@@ -299,18 +423,17 @@ export const getPolymarketPricesHistories = async (params: {
     payload.history &&
     typeof payload.history === "object"
   ) {
-    historyMap = payload.history as Record<
-      string,
-      PolymarketPriceHistoryPoint[]
-    >;
+    historyMap = payload.history as Record<string, unknown>;
   }
 
-  const result: PolymarketPricesHistoriesResponse = {
-    history_a: historyMap[market_a] ?? [],
-    history_b: historyMap[market_b] ?? [],
-  };
+  const a = normalizePricePoints(historyMap[market_a]);
+  const b = normalizePricePoints(historyMap[market_b]);
 
-  return result;
+  return {
+    history_a: a.points,
+    history_b: b.points,
+    resolution_seconds: Math.max(a.resolution, b.resolution),
+  };
 };
 
 export type PolymarketGammaTag = {
