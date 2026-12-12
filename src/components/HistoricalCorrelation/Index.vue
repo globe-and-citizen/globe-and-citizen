@@ -27,11 +27,11 @@
         v-model:token-id-b="tokenIdB"
         v-model:start-date="startDate"
         v-model:end-date="endDate"
-        v-model:interval="historyInterval"
+        v-model:window="historyWindow"
+        v-model:bucket-seconds="bucketSeconds"
         :is-loading="isLoading"
         @generate="onGenerate"
         @update:chart-title="(t: string) => chartTitle = t"
-        @update:fidelity="(t: number) => historyFidelity = t"
       />
     </section>
 
@@ -51,7 +51,7 @@
       :x-label="xAxisName"
       :y-label="yAxisName"
       :title="chartTitle"
-      :tolerance="historyFidelity"
+      :tolerance="toleranceMinutes"
     />
 
     <div class="rounded-md border border-base-300 bg-base-200/60 px-3 py-2.5">
@@ -63,12 +63,14 @@
 </template>
 
 <script setup lang="ts">
-import {ref, watch} from "vue";
+import {computed, ref, watch} from "vue";
 import {toast} from "vue-sonner";
 import HistoricalScatterPlot from "./HistoricalScatterPlot.vue";
 import MarketSelectionForm from "./MarketSelectionForm.vue";
 import {
   getPolymarketPricesHistories,
+  POLYMARKET_MAX_RANGE_SECONDS,
+  type PolymarketPriceHistoryInterval,
   type PolymarketPriceHistoryPoint,
 } from "@/api/polymarket.ts";
 
@@ -83,8 +85,12 @@ const tokenIdA = ref("");
 const tokenIdB = ref("");
 const startDate = ref("");
 const endDate = ref("");
-const historyInterval = ref("1m");
-const historyFidelity = ref(10);
+// "custom" = use the begin/end dates; otherwise a v2 relative interval.
+const historyWindow = ref<"custom" | PolymarketPriceHistoryInterval>("custom");
+// 0 = let the server pick the grain.
+const bucketSeconds = ref(0);
+// Bucket width the server actually served, used when bucketSeconds is auto.
+const servedResolution = ref(0);
 const pairedSamplesCount = ref(0);
 const chartTitle = ref("");
 const errorMsg = ref("");
@@ -92,9 +98,21 @@ const errorMsg = ref("");
 const marketAHistory = ref<PolymarketPriceHistoryPoint[]>([]);
 const marketBHistory = ref<PolymarketPriceHistoryPoint[]>([]);
 
+// Pair points within one bucket of each other (minutes, as the plot expects).
+const toleranceMinutes = computed(() => {
+  const seconds = bucketSeconds.value || servedResolution.value || 60;
+  return Math.max(1, Math.round(seconds / 60));
+});
+
+const windowLabel = computed(() =>
+  historyWindow.value === "custom"
+    ? `from ${startDate.value} to ${endDate.value}`
+    : `over the last ${historyWindow.value}`,
+);
+
 watch(pairedSamplesCount, (v) => {
   statusMessage.value = v
-    ? `Generated ${v} historical paired samples from ${startDate.value} to ${endDate.value}.`
+    ? `Generated ${v} historical paired samples ${windowLabel.value}.`
     : "No paired samples generated.";
 }, { immediate: true });
 
@@ -104,48 +122,64 @@ const onGenerate = async () => {
     return;
   }
 
-  if (!startDate.value || !endDate.value) {
-    toast.error("Select begin and end date.");
-    return;
-  }
+  const isCustom = historyWindow.value === "custom";
+  const bucket = bucketSeconds.value || undefined;
 
-  const startMs = Math.floor(new Date(startDate.value).getTime() / 1000);
-  const endMs = Math.floor(new Date(endDate.value).getTime() / 1000);
+  // Dates are only read for "Custom dates"; relative windows send just `interval`.
+  // `start` is inclusive and `end` exclusive (v2), so end at the start of
+  // the day after the chosen end date to include it.
+  const startSec = isCustom ? Math.floor(new Date(startDate.value).getTime() / 1000) : 0;
+  const endSec = isCustom ? Math.floor(new Date(endDate.value).getTime() / 1000) + 24 * 60 * 60 : 0;
 
-  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs > endMs) {
-    toast.error("Invalid date range.");
-    return;
+  if (isCustom) {
+    if (!startDate.value || !endDate.value) {
+      toast.error("Select begin and end date.");
+      return;
+    }
+    if (!Number.isFinite(startSec) || !Number.isFinite(endSec) || startSec <= 0 || startSec >= endSec) {
+      toast.error("Invalid date range.");
+      return;
+    }
   }
 
   // clear previous history
   marketAHistory.value = [];
   marketBHistory.value = [];
+  servedResolution.value = 0;
 
   isLoading.value = true;
   statusMessage.value = "Generating historical correlation...";
   try {
     errorMsg.value = "";
-    await new Promise((resolve) => setTimeout(resolve, 450));
 
-    // the limit of the API is 15 days, so we need to chunk the requests
-    const chunkSec = 15 * 24 * 60 * 60;
+    const collect = (res: Awaited<ReturnType<typeof getPolymarketPricesHistories>>) => {
+      marketAHistory.value.push(...res.history_a);
+      marketBHistory.value.push(...res.history_b);
+      servedResolution.value = Math.max(servedResolution.value, res.resolution_seconds);
+    };
 
-    let curStart = startMs;
-    while (curStart <= endMs) {
-      const chunkEnd = Math.min(endMs, curStart + chunkSec - 1);
-      const res = await getPolymarketPricesHistories({
+    if (!isCustom) {
+      collect(await getPolymarketPricesHistories({
         market_a: tokenIdA.value,
         market_b: tokenIdB.value,
-        startTs: curStart,
-        endTs: chunkEnd,
-        interval: historyInterval.value,
-        fidelity: historyFidelity.value,
-      });
-
-      marketAHistory.value.push(...(res.history_a || []));
-      marketBHistory.value.push(...(res.history_b || []));
-
-      curStart = chunkEnd + 1;
+        interval: historyWindow.value as PolymarketPriceHistoryInterval,
+        bucketSeconds: bucket,
+      }));
+    } else {
+      // Explicit start/end windows are capped at 15 days, so page through
+      // the range in 15-day chunks ([start, end) — no gap, no overlap).
+      let curStart = startSec;
+      while (curStart < endSec) {
+        const chunkEnd = Math.min(endSec, curStart + POLYMARKET_MAX_RANGE_SECONDS);
+        collect(await getPolymarketPricesHistories({
+          market_a: tokenIdA.value,
+          market_b: tokenIdB.value,
+          start: curStart,
+          end: chunkEnd,
+          bucketSeconds: bucket,
+        }));
+        curStart = chunkEnd;
+      }
     }
 
     // dedupe by timestamp and sort ascending
@@ -157,6 +191,17 @@ const onGenerate = async () => {
 
     marketAHistory.value = normalize(marketAHistory.value);
     marketBHistory.value = normalize(marketBHistory.value);
+
+    if (!marketAHistory.value.length || !marketBHistory.value.length) {
+      // An explicit bucket_seconds is served exactly as asked: if the window is
+      // older than that grain's retention, v2 returns an empty page.
+      errorMsg.value = bucket
+        ? "No price data at this bucket size for the chosen window. Fine buckets are only kept for a limited time; try Auto, 3 hours or 12 hours."
+        : "No price data for the chosen window.";
+      statusMessage.value = "No price data returned.";
+      toast.error("No price data returned");
+      return;
+    }
 
     toast.success("Historical correlation generated");
   } catch (error) {

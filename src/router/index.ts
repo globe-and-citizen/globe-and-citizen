@@ -29,7 +29,6 @@ import PredictionsView from "@/views/PredictionsView.vue";
 import ChangePasswordView from "@/views/UserProfile/ChangePasswordView.vue";
 import PolymarketAnalytics from "@/views/UserProfile/PolymarketAnalytics.vue";
 import PolymarketPriceTracker from "@/views/UserProfile/PolymarketPriceTracker.vue";
-// import CorrelationGraphView from "@/views/UserProfile/CorrelationGraphView.vue";
 // import ServicesPageView from "@/views/ServicesPageView.vue";
 // import LiveFeedView from "@/views/LiveNewsFeed/LiveFeedView.vue";
 import MaxContingencyTableView from "@/views/UserProfile/MaxContingencyTableView.vue";
@@ -51,12 +50,6 @@ const routes = [
       //       name: "PolymarketAnalyticsView",
       //       component: PolymarketAnalytics,
       //       meta: { requiresAuth: true },
-      //     },
-      //     {
-      //       path: "correlation-graph",
-      //       name: "CorrelationGraphView",
-      //       component: CorrelationGraphView,
-      //       meta: { requiresAuth: true, fullWidth: true },
       //     },
       //     {
       //       path: "max-contingency-table",
@@ -146,10 +139,6 @@ const routes = [
             path: "csv-builder",
             component: PolymarketAnalytics,
           },
-          // {
-          //   path: "correlation-graph",
-          //   component: CorrelationGraphView,
-          // },
           {
             path: "correlation-graph",
             component: HistoricalCorrelationGraphView,
