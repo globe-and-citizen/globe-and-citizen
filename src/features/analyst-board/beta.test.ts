@@ -3,6 +3,7 @@ import fixtures from "./beta.fixtures.json";
 import {
   analystBeta,
   betaCDF,
+  PROBABILITY_ENDPOINT_EPSILON,
   densityPoints,
   simulateBeta,
   summarizeBeta,
@@ -31,12 +32,58 @@ describe("Beta numerical engine (SciPy 1.18.1 reference fixtures)", () => {
     expect(analystBeta(0.5, 0.5).concentration).toBeCloseTo(Math.sqrt(20000));
     expect(analystBeta(0.5, 1).concentration).toBe(10000);
     for (const [mean, certainty] of [
-      [0, 0.5],
-      [1, 0.5],
+      [-0.01, 0.5],
+      [1.01, 0.5],
+      [NaN, 0.5],
+      [Infinity, 0.5],
       [0.5, -1],
       [0.5, NaN],
     ])
       expect(() => analystBeta(mean, certainty)).toThrow();
+  });
+  for (const certainty of [0, 0.5, 1]) {
+    for (const endpoint of [0, 1]) {
+      it(`keeps the ${endpoint} endpoint finite at certainty ${certainty}`, () => {
+        const result = analystBeta(endpoint, certainty);
+        const expectedMean =
+          endpoint === 0
+            ? PROBABILITY_ENDPOINT_EPSILON
+            : 1 - PROBABILITY_ENDPOINT_EPSILON;
+        expect(result.mean).toBeCloseTo(expectedMean, 14);
+        expect(result.mean).toBeGreaterThan(0);
+        expect(result.mean).toBeLessThan(1);
+        expect(result.alpha).toBeGreaterThan(0);
+        expect(result.beta).toBeGreaterThan(0);
+        expect(result.concentration).toBeCloseTo(2 * 5000 ** certainty);
+        expect([result.sd, result.p05, result.p95].every(Number.isFinite)).toBe(
+          true,
+        );
+        expect(result.p05).toBeGreaterThanOrEqual(0);
+        expect(result.p95).toBeLessThanOrEqual(1);
+        expect(result.p05).toBeLessThanOrEqual(result.p95);
+        expect(densityPoints(result).every(([, y]) => Number.isFinite(y))).toBe(
+          true,
+        );
+        const samples = simulateBeta(result.alpha, result.beta);
+        expect(Object.values(samples).every(Number.isFinite)).toBe(true);
+        expect(samples.mean).toBeGreaterThanOrEqual(0);
+        expect(samples.mean).toBeLessThanOrEqual(1);
+      });
+    }
+  }
+  it("preserves interior estimates, including values outside the old 1–99% range", () => {
+    for (const mean of [
+      1e-9,
+      1e-8,
+      0.004547762576,
+      0.995,
+      0.99999999,
+      1 - 1e-9,
+    ]) {
+      expect(analystBeta(mean, 0.5).mean).toBeCloseTo(mean, 14);
+    }
+    expect(() => summarizeBeta(0, 1)).toThrow();
+    expect(() => summarizeBeta(1, 0)).toThrow();
   });
   it("produces reproducible samples consistent with exact statistics", () => {
     const exact = analystBeta(0.2, 0.3),

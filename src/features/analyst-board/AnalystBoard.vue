@@ -23,6 +23,8 @@ const kValid = computed(
   () => allLevels.value || (Number.isInteger(k.value) && k.value >= 0),
 );
 const analyst = computed(() => {
+  if (typeof point.value !== "number" || typeof certainty.value !== "number")
+    return null;
   try {
     return analystBeta(point.value / 100, certainty.value / 100);
   } catch {
@@ -175,20 +177,26 @@ const timestamp = computed(() => {
             v-model.number="point"
             class="board-input w-full"
             type="number"
-            min="1"
-            max="99"
-            step="0.1"
+            min="0"
+            max="100"
+            step="any"
           /><input
             v-model.number="point"
             aria-label="Point estimate slider"
             class="w-full accent-blue-600"
             type="range"
-            min="1"
-            max="99"
+            min="0"
+            max="100"
             step="0.1"
           />
+          <div class="flex justify-between text-xs text-muted-foreground">
+            <span>0 (0%)</span>
+            <span>1 (100%)</span>
+          </div>
           <p class="text-xs text-muted-foreground">
-            Your estimated probability of the selected outcome: 1–99%.
+            Your estimated probability of the selected outcome: 0–100%.
+            Endpoints are treated as very near 0% and 100% so the distribution
+            remains defined.
           </p>
         </div>
         <div class="space-y-3">
@@ -251,7 +259,7 @@ const timestamp = computed(() => {
           name="Your belief"
         />
         <p v-else role="alert" class="text-sm text-destructive">
-          Enter a point estimate of 1–99% and certainty of 0–100%.
+          Enter a point estimate of 0–100% and certainty of 0–100%.
         </p>
         <div class="space-y-3 border-t border-border pt-4">
           <h3 class="text-sm font-medium">

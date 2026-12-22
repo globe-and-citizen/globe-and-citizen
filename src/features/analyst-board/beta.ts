@@ -111,18 +111,28 @@ export function summarizeBeta(alpha: number, beta: number): BetaSummary {
   };
 }
 
+export const PROBABILITY_ENDPOINT_EPSILON = 1e-8;
+
 export function analystBeta(mean: number, certainty: number): BetaSummary {
   if (
     !Number.isFinite(mean) ||
-    mean < 0.01 ||
-    mean > 0.99 ||
+    mean < 0 ||
+    mean > 1 ||
     !Number.isFinite(certainty) ||
     certainty < 0 ||
     certainty > 1
   )
-    throw new Error("Use a point estimate of 1–99% and certainty of 0–100%");
+    throw new Error("Use a point estimate and certainty of 0–100%");
+  // Endpoints are valid UI choices; Beta parameters must remain strictly positive.
+  // Preserve every interior estimate rather than rounding it to an endpoint floor.
+  const effectiveMean =
+    mean === 0
+      ? PROBABILITY_ENDPOINT_EPSILON
+      : mean === 1
+        ? 1 - PROBABILITY_ENDPOINT_EPSILON
+        : mean;
   const n = 2 * 5000 ** certainty;
-  return summarizeBeta(mean * n, (1 - mean) * n);
+  return summarizeBeta(effectiveMean * n, (1 - effectiveMean) * n);
 }
 
 export function densityPoints(s: BetaSummary): [number, number][] {
