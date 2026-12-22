@@ -68,6 +68,30 @@ describe("Analyst Board interactions", () => {
     expect(wrapper.get("#board-order-book").classes()).toContain("max-h-72");
   });
 
+  it("accepts both UI endpoints and sub-1% values without treating an empty input as zero", async () => {
+    wrapper = mount(AnalystBoard);
+    expect(
+      wrapper.get('[aria-label="Point estimate slider"]').attributes(),
+    ).toMatchObject({ min: "0", max: "100" });
+    expect(wrapper.text()).toContain("0 (0%)");
+    expect(wrapper.text()).toContain("1 (100%)");
+    await wrapper.get("#board-point").setValue("0");
+    expect(wrapper.get('[data-test="analyst-panel"]').text()).toContain("1e-8");
+    await wrapper.get("#board-point").setValue("100");
+    expect(wrapper.get('[data-test="analyst-panel"]').text()).toContain(
+      "0.99999999",
+    );
+    await wrapper.get("#board-point").setValue("0.45");
+    expect(wrapper.get('[data-test="analyst-panel"]').text()).toContain(
+      "0.0045",
+    );
+    await wrapper.get("#board-point").setValue("");
+    expect(wrapper.findAll(".distribution")).toHaveLength(0);
+    expect(wrapper.get('[data-test="analyst-panel"]').text()).toContain(
+      "Enter a point estimate",
+    );
+  });
+
   it("freezes full depth, recalculates Top K against it, and resumes live", async () => {
     wrapper = mount(AnalystBoard);
     live.book.value = book();
@@ -93,7 +117,7 @@ describe("Analyst Board interactions", () => {
     wrapper = mount(AnalystBoard);
     await wrapper.get("#board-point").setValue("20");
     expect(wrapper.get('[data-test="analyst-panel"]').text()).toContain("0.2");
-    await wrapper.get("#board-point").setValue("0");
+    await wrapper.get("#board-point").setValue("-1");
     expect(wrapper.get('[data-test="analyst-panel"]').text()).toContain(
       "Enter a point estimate",
     );

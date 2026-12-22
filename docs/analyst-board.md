@@ -14,7 +14,7 @@ The authenticated `/profile/analyst-board` tool compares a subjective Beta distr
 
 ## Design Decisions
 
-Analyst concentration is `2 * 5000^s`, with certainty `s` in `[0,1]`; alpha is `mean * concentration`, beta is `(1-mean) * concentration`. Defaults: mean 50%, certainty 50%, K=3. Mean input supports 1–99%.
+Analyst concentration is `2 * 5000^s`, with certainty `s` in `[0,1]`; alpha is `mean * concentration`, beta is `(1-mean) * concentration`. Defaults: mean 50%, certainty 50%, K=3. Mean input supports 0–100%, with slider extremes also labeled as probabilities 0 and 1. Exact endpoints map to `1e-8` and `1 - 1e-8` for calculation so alpha and beta remain strictly positive. Interior values are preserved, including probabilities below 1% and above 99%; the number field accepts arbitrary decimal steps. Empty or out-of-range inputs are rejected. Tiny alpha/beta values use scientific notation instead of displaying a misleading zero.
 
 Top K selects aggregated price levels per side, best-first. Zero selects no levels; Max includes every available level; finite K uses each side's available depth independently. Bid and ask prices are volume-weighted, then cross-weighted by opposite-side quantities to obtain the microprice. Effective spread subtracts the actual tick size with a `0.0001` floor. With `n_info=1`, concentration is `max(2*sqrt(mean*(1-mean))/effective_spread - 1, 0.001)`.
 
@@ -35,7 +35,7 @@ Full WebSocket snapshots replace depth. Price changes update/remove levels, trad
 
 ## Limitations
 
-The point-estimate control accepts 1–99%, matching the brief's screenshot and the agreed plan. Its reference Python function accepts the broader domain `0 < mean < 1`; reviewer confirmation of this discrepancy is still needed. Inputs and snapshots last only for the mounted page session. No account persistence, historical reconstruction, trading or joint-probability features are included. Empty, one-sided, crossed/locked or unsynchronized books cannot produce a market distribution. REST failures are retryable from the UI. The backend endpoint must be deployed before this frontend release.
+Inputs and snapshots last only for the mounted page session. No account persistence, historical reconstruction, trading or joint-probability features are included. Empty, one-sided, crossed/locked or unsynchronized books cannot produce a market distribution. REST failures are retryable from the UI. The backend endpoint must be deployed before this frontend release.
 
 ## Verification
 

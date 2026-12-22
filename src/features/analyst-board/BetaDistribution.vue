@@ -23,6 +23,8 @@ use([
 ]);
 const props = defineProps<{ summary: BetaSummary; name: string }>();
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
+const parameter = (v: number) =>
+  v < 0.001 ? v.toExponential(3) : v.toFixed(3);
 const option = computed(() => ({
   animation: false,
   aria: {
@@ -74,7 +76,7 @@ const option = computed(() => ({
 <template>
   <div class="space-y-3">
     <p class="font-mono text-sm">
-      Beta(α={{ summary.alpha.toFixed(3) }}, β={{ summary.beta.toFixed(3) }})
+      Beta(α={{ parameter(summary.alpha) }}, β={{ parameter(summary.beta) }})
     </p>
     <p class="text-xs text-muted-foreground">
       {{ summary.shape }} · concentration {{ summary.concentration.toFixed(2) }}
