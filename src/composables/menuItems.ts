@@ -48,6 +48,14 @@ export const profileMenuItems = [
   },
   {
     section: "Tools",
+    icon: analyticsGraph,
+    title: "Analyst Board",
+    url: "/analyst-board",
+    summary:
+      "Compare your belief with an order-book-implied Beta distribution for one outcome.",
+  },
+  {
+    section: "Tools",
     icon: priceTrackerGraph,
     title: "Polymarket price alerts",
     url: "/polymarket-price-tracker",
@@ -86,6 +94,7 @@ export const profileMenuItems = [
 ];
 
 export const serviceMenuItems = [
+  { section: "Services", title: "Analyst Board", url: "/analyst-board" },
   {
     section: "Services",
     title: "Polymarket price alerts",

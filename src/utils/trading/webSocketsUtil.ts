@@ -4,6 +4,7 @@ export type ChannelType = "market" | "user";
 export class WebSocketManager {
   private ws: WebSocket | null = null;
   private heartbeatInterval: number | null = null;
+  private lastPongAt = 0;
   private reconnectTimer: number | null = null;
   private reconnectAttempts = 0;
   private shouldReconnect = true;
@@ -14,6 +15,7 @@ export class WebSocketManager {
   private data: string[];
   private auth?: Record<string, string>;
   private onMessage?: (data: unknown) => void;
+  private onState?: (state: "open" | "closed") => void;
 
   constructor(
     url: string,
@@ -21,12 +23,14 @@ export class WebSocketManager {
     data: string[],
     auth?: Record<string, string>,
     onMessage?: (data: unknown) => void,
+    onState?: (state: "open" | "closed") => void,
   ) {
     this.url = url;
     this.channelType = channelType;
     this.data = data;
     this.auth = auth;
     this.onMessage = onMessage;
+    this.onState = onState;
     this.data.forEach((assetId) => this.subscribedAssets.add(assetId));
   }
 
@@ -36,7 +40,11 @@ export class WebSocketManager {
 
   private getInitialPayload(): Record<string, unknown> {
     return this.channelType === "market"
-      ? { assets_ids: this.marketAssets, type: "market" }
+      ? {
+          assets_ids: this.marketAssets,
+          type: "market",
+          custom_feature_enabled: true,
+        }
       : { markets: this.data, type: "user", auth: this.auth };
   }
 
@@ -65,6 +73,7 @@ export class WebSocketManager {
       `Connecting to WebSocket at ${fullUrl} with channelType=${this.channelType}`,
     );
     this.ws.onopen = () => {
+      this.lastPongAt = Date.now();
       this.reconnectAttempts = 0;
       if (this.reconnectTimer) {
         clearTimeout(this.reconnectTimer);
@@ -74,6 +83,7 @@ export class WebSocketManager {
       const payload = this.getInitialPayload();
       this.ws?.send(JSON.stringify(payload));
       this.startHeartbeat();
+      this.onState?.("open");
     };
 
     // this.ws.onmessage = (event) => {
@@ -82,6 +92,7 @@ export class WebSocketManager {
     this.ws.onmessage = (event) => {
       // 1. Handle plain string control messages first
       if (event.data === "PONG" || event.data === "ping") {
+        this.lastPongAt = Date.now();
         // If the server sends 'ping', we send 'PONG'
         if (event.data === "ping") {
           this.safeSend("PONG");
@@ -112,6 +123,7 @@ export class WebSocketManager {
     this.ws.onclose = () => {
       this.stopHeartbeat();
       this.ws = null;
+      this.onState?.("closed");
 
       if (!this.shouldReconnect) return;
 
@@ -140,6 +152,10 @@ export class WebSocketManager {
 
   private startHeartbeat() {
     this.heartbeatInterval = window.setInterval(() => {
+      if (Date.now() - this.lastPongAt > 30000) {
+        this.ws?.close();
+        return;
+      }
       // if (this.ws?.readyState === WebSocket.OPEN) {
       //   this.ws.send("PING");
       // }

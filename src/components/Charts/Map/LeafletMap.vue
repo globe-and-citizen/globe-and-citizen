@@ -490,16 +490,22 @@ const initMap = async (): Promise<void> => {
     // initialize map
     mapRef.value = L.map("map", {
       zoomControl: false,
-      attributionControl: false,
+      attributionControl: true,
       worldCopyJump: true,
       maxBoundsViscosity: 0,
     });
   }
 
+  // Keep attribution clear of the fullscreen control in the bottom-right.
+  toRaw(mapRef.value)!.attributionControl.setPosition("bottomleft");
+
   // add base tiles
   L.tileLayer(
-    "https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png",
+    "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
     {
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      referrerPolicy: "strict-origin-when-cross-origin",
       maxZoom: 7,
       minZoom: 3,
     }

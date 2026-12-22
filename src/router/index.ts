@@ -130,6 +130,11 @@ const routes = [
           { path: "public-view", component: PublicView },
           { path: ":id", component: PublicView },
           { path: "profile-menu", component: MobileProfileMenuView },
+          {
+            path: "analyst-board",
+            component: () => import("@/features/analyst-board/AnalystBoard.vue"),
+            meta: { requiresAuth: true },
+          },
           { path: "profile-settings", component: ProfileSettingsView },
           { path: "change-password", component: ChangePasswordView },
           { path: "saved-articles", component: PublicView },

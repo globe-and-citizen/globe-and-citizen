@@ -1,7 +1,7 @@
 <template>
   <Dialog v-model:open="open">
     <DialogContent
-      class="w-[92vw] max-w-[1200px] max-h-[85vh] overflow-hidden flex flex-col"
+      class="w-[92vw] max-w-[1200px] max-h-[85vh] overflow-y-auto flex flex-col"
     >
       <DialogHeader>
         <DialogTitle>Search Polymarket Markets</DialogTitle>
@@ -185,16 +185,17 @@
                   <div class="flex justify-end gap-4">
                     <Button
                       :class="
-                        isOptionSelected(selectOptionA, selectedSearchEvent, market)
+                        isPrimarySelected(selectedSearchEvent, market)
                           ? 'bg-gray-600 text-white hover:bg-gray-700'
                           : ''
                       "
-                      @click="addSelectedMarket(selectOptionA, selectedSearchEvent, market)"
+                      @click="selectPrimaryMarket(selectedSearchEvent, market)"
                     >
-                      {{ isOptionSelected(selectOptionA, selectedSearchEvent, market) ? "Remove" : "Add" }} Market A
+                      {{ single ? (isPrimarySelected(selectedSearchEvent, market) ? "Selected" : "Use market") : (isPrimarySelected(selectedSearchEvent, market) ? "Remove Market A" : "Add Market A") }}
                     </Button>
 
                     <Button
+                      v-if="!single"
                       :class="
                         isOptionSelected(selectOptionB, selectedSearchEvent, market)
                           ? 'bg-gray-600 text-white hover:bg-gray-700'
@@ -226,6 +227,12 @@ import {
 } from "@/api/polymarket.ts";
 import {computed, ref} from "vue";
 import type {PolymarketMarket} from "@/types";
+
+const props = withDefaults(defineProps<{
+  single?: boolean;
+  selectedMarketId?: string;
+}>(), { single: false, selectedMarketId: "" });
+const emit = defineEmits<{ select: [market: PolymarketGammaSearchMarket] }>();
 
 const open = defineModel<boolean>("open", {
   default: false,
@@ -343,6 +350,23 @@ function selectSearchEvent(event: PolymarketGammaSearchEvent) {
   selectedSearchEvent.value = event;
 }
 
+function isPrimarySelected(
+  event: PolymarketGammaSearchEvent | null,
+  market: PolymarketGammaSearchMarket | PolymarketMarket,
+) {
+  return props.single
+    ? props.selectedMarketId === market.id
+    : isOptionSelected(selectOptionA.value, event, market);
+}
+
+function selectPrimaryMarket(
+  event: PolymarketGammaSearchEvent | null,
+  market: PolymarketGammaSearchMarket | PolymarketMarket,
+) {
+  if (props.single) emit("select", market);
+  else addSelectedMarket(selectOptionA.value, event, market);
+}
+
 function addSelectedMarket(
   opt: SelectMarketOption,
   event: PolymarketGammaSearchEvent | null,
@@ -416,7 +440,9 @@ function isSearchMarketSelected(
   event: PolymarketGammaSearchEvent | null,
   market: PolymarketGammaSearchMarket | PolymarketMarket,
 ) {
-  return isOptionSelected(selectOptionA.value, event, market) || isOptionSelected(selectOptionB.value, event, market)
+  return props.single
+    ? props.selectedMarketId === market.id
+    : isOptionSelected(selectOptionA.value, event, market) || isOptionSelected(selectOptionB.value, event, market)
 }
 
 function toPolymarketMarketUrl(market: PolymarketGammaSearchMarket | PolymarketMarket) {
